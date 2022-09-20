@@ -4,4 +4,6 @@ This week we had to record ourselves running some simple NMap scans using [vSphe
 ## Goal:
 * To Learn the correct format on what the Mossé is expecting
 
+## Lab Setup:
+
 
