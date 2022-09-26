@@ -1,5 +1,5 @@
 # Overview: 
-This week we mainly focussed on learning how to update our VMware
+This week we mainly focussed on learning how to update our VMware, As well as Processing RAM with Volatility
 
 
 ## Goal:
