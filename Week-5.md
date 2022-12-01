@@ -16,6 +16,6 @@
 * .net 
 
 # Commands To Know:
-```search ssh_login```: Shows you 
+```search ssh_login:``` Shows you what is currently connected to your local system or server
 
 
