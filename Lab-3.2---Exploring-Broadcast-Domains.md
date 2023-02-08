@@ -1,4 +1,5 @@
-# Objective: Understand broadcast domains on a layer 2 LAN
+# Objective: \
+Understand broadcast domains on a layer 2 LAN
 ## Goals:
 * Observe and explain the importance of ARP and layer 2 broadcasts
 * Understand the limitations of layer 2 LANs 
