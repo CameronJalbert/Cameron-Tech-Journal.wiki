@@ -16,3 +16,16 @@ In this lab, I used Packet Tracer to simulate a small network consisting of 4 co
 * **“Conf t”:** Puts you in configuration mode
 * **“Do”** **“show mac-address-table”:** Shows the ARP table
 
+
+# Things to know 
+
+**How to assign Ip and Subnet masks to PC:**
+
+1. Select any PC
+2. Click config header
+3. Click FastEthernet0 
+4. assign values
+
+Subnet mask: Is a 32 bit address that defines how big a subnet is and what falls into it
+
+
