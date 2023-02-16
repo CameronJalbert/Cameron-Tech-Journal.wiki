@@ -6,7 +6,7 @@ All my labs for NET-150
 * [[Lab 3.1 - ARP Observation Observation]] 
 * [[Lab 3.2 - Exploring Broadcast Domains]]
 * [[Lab 4.1 - Observing ARP in Packet Tracer]]
-* [[Lab ]]
+* [[Lab 4.2 - Simple Routing Lab]]
 * [[Lab ]]
 * [[Lab ]]
 * [[Lab ]]
