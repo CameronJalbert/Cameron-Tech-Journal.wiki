@@ -1,3 +1,5 @@
+
+***
 # Objective: 
 Configure and observe a simple routed network.
 
@@ -8,3 +10,12 @@ Configure and observe a simple routed network.
 
 
 ### Things to know:
+***
+#### How to add a Default Gateway to PC:
+
+1. Click on desired PC
+2. Click config header
+3. Click settings
+4. Change "Gateway"
+
+
