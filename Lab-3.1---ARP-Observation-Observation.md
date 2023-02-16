@@ -1,4 +1,4 @@
-# ****Objective**** 
+# ****Objective:**** 
 Observe Address Resolution Protocol operations and draw a conclusion on how Layer 2 (MAC) and Layer 3 (IP) addresses interoperate
 
 ## **Goals:**
