@@ -6,13 +6,16 @@
 * Deploy network devices in Packet Tracer
 * Cable network devices together in Packet Tracer
 
+## Deploying Workstations:
 
-How do you deploy workstations and switches in Packet Tracer?
-To deploy workstations and switches in Packet Tracer I used the menu on the bottom left and placed 2 switches and 6 pcs on the map. 
+To deploy workstations in Packet Tracer use the menu on the bottom left corner and click the computer symbol
+- A whole bunch of systems will pop up
+- Click one and place it wherever you want it
+- Do this for Routers, Switches, etc...
 
 
-How do connect these devices with cables?
-By clicking on the zap symbol I opened the cable section. I put a copper cross-over cable between the two switches and put them on Gigabitye ethernet 0.
+## Connecting devices with cables:
+_ By clicking on the zap symbol, open the cable section. Put a copper cross-over cable between the two switches and put them on Gigabit 0/1
 
 
 I then set each pc with a copper straight-through and put 3 each on a switch.
