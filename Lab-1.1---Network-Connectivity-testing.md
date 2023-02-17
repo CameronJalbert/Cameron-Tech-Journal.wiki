@@ -8,6 +8,14 @@
 
 ## Commands:
 
-**Tracert:** Sends a series of packets out and displays IP addresses of the devices it passes through along with the time it takes to reach each device
-- Used for troubleshooting network bottle nec
-
+**tracert:** Sends a series of packets out and displays IP addresses of the devices it passes through along with the time it takes to reach each device
+- Used for troubleshooting network bottle necks
+- Verifying DNS Resolution 
+- Could use it to study network topology or how your LAN is setup
+*** 
+**nslookup:** 
+- Used to find the DNS(Domain Name System)
+***
+**ping(IP):**
+- Pings or sends packets to the specified Ip
+- Helps troubleshooting if certain devices are working improperly 
