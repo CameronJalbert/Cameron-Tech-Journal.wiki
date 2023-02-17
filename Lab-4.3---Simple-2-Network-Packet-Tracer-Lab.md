@@ -13,6 +13,12 @@ Simulation Mode is a function in packet tracer that allows you to see what actua
 ***
 ### Quick Tip to config saves
 
+1. From Router/Switch/Anything other than PC 
+2. Config Tab: Save NVRAM
+3. From Router: Got to "Physical Tab" and use power button to turn off router
+
+Do This everytime you want to save a config (Ips,gateways, etc) in anything other than a PC. If you don't and you shut off any said device; It won't save your config
+
 
 
 
