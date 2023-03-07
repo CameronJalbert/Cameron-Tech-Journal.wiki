@@ -16,6 +16,7 @@ This should be used to help you get through this mid term exam big fella
 
 **Commands:**
 
+- "ipconfig /all": Shows you your physical address along with other things
 - Command to view IP configuration in Windows: ipconfig
 
 ***
@@ -35,7 +36,7 @@ OSI Model layers
 * A network switch is networking hardware that connects devices on a computer network by using packet switching to receive and forward data to the destination device.
 
 **Broadcast Domain**
-The domain that sends information to all devices connected to the network
+* The domain that sends information to all devices connected to the network
 
 **Default Gateway**
 * A default gateway is a node that enables a connection between networks in order to allow machines on other networks to communicate. The 'default' part of the terminology relates to the fact it is often the first and default route taken. 
@@ -45,7 +46,32 @@ The domain that sends information to all devices connected to the network
 
 **IPv4 Addresses**
 * The IPv4 address is a 32-bit number that uniquely identifies a network interface on a machine. An IPv4 address is typically written in decimal digits, formatted as four 8-bit fields that are separated by periods. Each 8-bit field represents a byte of the IPv4 address.
-Role of subnet mask
- A subnet mask is used to divide an IP address into two parts. One part identifies the host (computer), the other part identifies the network to which it belongs.
-Simple subnetting
-Selecting the correct subnet mask
+
+**Role of subnet mask**
+* A subnet mask is used to divide an IP address into two parts. One part identifies the host (computer), the other part identifies the network to which it belongs.
+
+***
+
+**Simple subnetting**
+* Selecting the correct subnet mask
+* Identifying the Network Address (all 0's in Host ID)
+* Identifying the Broadcast Address (all 1's in the Host ID)
+* Identifying useable host ranges in a subnet
+
+![](https://cdn.discordapp.com/attachments/817994588169830430/1082683207901773935/image.png)
+
+
+**Reserved "private" IP addresses**
+![](https://cdn.discordapp.com/attachments/817994588169830430/1082682774995075133/image.png)
+
+**Using ping to test connectivity**
+* ping if it goes through without any bouncing back then you are connected, speed may vary
+
+* Parsing a Wireshark Capture to find the MAC Addresses and IP Addresses in a Packet
+
+
+**Building a simple LAN in Packet Tracer** 
+
+![](https://cdn.discordapp.com/attachments/817994588169830430/1082683969969082418/image.png)
+
+
