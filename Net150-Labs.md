@@ -10,3 +10,4 @@ All my labs for NET-150
 * [[Lab 4.3 - Simple 2-Network Packet Tracer Lab]]
 * [[Lab 5.1 - Routing Lab]]
 * [[Lab 6.2 - Classful Subnetting]]
+* [[Lab 7.1 - VLSM]]
