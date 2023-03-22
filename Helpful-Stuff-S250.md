@@ -1,9 +1,11 @@
-## Mid Term Guide For first half of SEC250
+# Mid Term Guide For first half of SEC250
 
 **Explain and apply Confidentiality, Integrity and Availability:**
 
   The three letters in "CIA triad" stand for Confidentiality, Integrity, and Availability. The CIA triad is a common model that forms the basis for the development of security systems. They are used for finding vulnerabilities and methods for creating solutions.
 The confidentiality, integrity, and availability of information is crucial to the operation of a business, and the CIA triad segments these three ideas into separate focal points. This differentiation is helpful because it helps guide security teams as they pinpoint the different ways in which they can address each concern. Ideally, when all three standards have been met, the security profile of the organization is stronger and better equipped to handle threat incidents.
+
+***
 
 **CONFIDENTIALITY:**
 
