@@ -62,4 +62,8 @@ The distribution of the key, the way the book puts it is "if there are n parties
 
 ***
 
-### Figure 8-3 illustrates how the symmetric key cryptography is used to ensure confidentiality of the message that is sent.
+### Figure 8-3 
+
+* illustrates how the symmetric key cryptography is used to ensure confidentiality of the message that is sent.
+
+![](https://cdn.discordapp.com/attachments/817994588169830430/1088163209858515114/image.png)
