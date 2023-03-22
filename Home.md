@@ -3,7 +3,7 @@ Hi there! My name is Cameron Jalbert and this is my Tech journal. This is where 
 * [[SYS-140]]
 * [[SEC-110]]
 * [[NET-150]]
-
+* [[SEC-250]]
 * * * 
 
 # Topics:
