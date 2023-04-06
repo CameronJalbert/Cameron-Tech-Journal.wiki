@@ -27,7 +27,18 @@ With RIP, a router sends its full routing table to all other connected routers e
 
 RIP performs "routing by rumor" and is more prone to loops than other routing protocols. That's because a RIP router sends its entire routing table to every other router. All other routers do the same, and because there's no real neighbor relationship or calculation of routes, the routers have little firsthand knowledge of available networks.
 ***
+## Commands used 
 
+```
+show ip route 
+```
+How to upgrade rip version in CLI
+
+```
+enable
+router rip
+version 2
+```
 
 
 
