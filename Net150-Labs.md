@@ -11,3 +11,6 @@ All my labs for NET-150
 * [[Lab 5.1 - Routing Lab]]
 * [[Lab 6.2 - Classful Subnetting]]
 * [[Lab 7.1 - VLSM]]
+* [[Lab 8.0 - How To Configure RIPv2 in Packet Tracer]]
+* [[Lab 10.1 - Packet Tracer - RIP Lab]]
+* [[Lab 10.2 - NET150]]
