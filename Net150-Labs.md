@@ -14,3 +14,5 @@ All my labs for NET-150
 * [[Lab 8.0 - How To Configure RIPv2 in Packet Tracer]]
 * [[Lab 10.1 - Packet Tracer - RIP Lab]]
 * [[Lab 10.2 - NET150]]
+* [[Lab 11.1 - VLANs in Packet Tracer Part 1]]
+
