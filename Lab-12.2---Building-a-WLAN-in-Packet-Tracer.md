@@ -68,6 +68,8 @@ Next.
 ● Choose Obtain network settings automatically (DHCP) as the network settings, and then
 click Next.
 
+![Types of Wsecurity methods](https://gcdnb.pbrd.co/images/kLxRFwPUE0ZM.png?o=1)
+
 ● On Wireless Security, choose WPA2-Personal as the method of encryption and click Next.
 
 ● Enter the passphrase and click Next.
