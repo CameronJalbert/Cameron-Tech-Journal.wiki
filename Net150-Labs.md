@@ -15,4 +15,5 @@ All my labs for NET-150
 * [[Lab 10.1 - Packet Tracer - RIP Lab]]
 * [[Lab 10.2 - NET150]]
 * [[Lab 11.1 - VLANs in Packet Tracer Part 1]]
+* [[Lab 12.2 - Building a WLAN in Packet Tracer]]
 
