@@ -2,17 +2,6 @@
 
 ***
 
-How to make a group.
-
-When in root and on admin 01 putty in or on the centOS. 
-Type "groupadd "Name""
-
-when adding a member to group type (usermod -ag "Name of group" "name of user")
-
-to adjust the rwx directory and file permissions for a user 
-
-
-
 ### Managing Groups, Group Members, and Permissions in Unix-like Systems
 
 **Create a Group:**
