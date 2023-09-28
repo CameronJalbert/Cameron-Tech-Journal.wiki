@@ -11,9 +11,8 @@ when adding a member to group type (usermod -ag "Name of group" "name of user")
 
 to adjust the rwx directory and file permissions for a user 
 
-Certainly! Here's the combined information with GitHub Markdown formatting:
 
-```markdown
+
 ### Managing Groups, Group Members, and Permissions in Unix-like Systems
 
 **Create a Group:**
