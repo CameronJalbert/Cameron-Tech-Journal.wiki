@@ -1,2 +1,2 @@
-* [[Lab 1-1]]
-* [[Lab 1-2]]
+* [[Lab 1-1 Accessing the AWS Sandbox in Cloud Foundations Course]]
+* [[Lab 1-2 AWS Learner-Lab Set-Up]]
