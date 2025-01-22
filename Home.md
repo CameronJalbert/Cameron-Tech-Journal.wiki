@@ -13,3 +13,4 @@ Hi there! My name is Cameron Jalbert and this is my Tech journal. This is where 
 
 ## Junior:
 * [[SYS-360-CloudAdmin]]
+* [[NET-330]]
