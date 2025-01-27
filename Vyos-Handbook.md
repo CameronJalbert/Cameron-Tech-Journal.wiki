@@ -1,6 +1,5 @@
 
-
-# VyOS Handbook
+By following this guide, you should be able to set up your VyOS system and configure basic firewall settings.
 
 ## 1. Introduction to VyOS
 
@@ -44,17 +43,8 @@ Here are some fundamental commands to set up your VyOS system:
   set system name-server <DNS_IP_Address>
   ```
 
-- **Set NTP Servers:**
-
-  ```bash
-  set system ntp server <NTP_Server_IP>
-  ```
-
 - **Configure User Authentication:**
 
-  ```bash
-  set system login user <username> authentication plaintext-password <password>
-  ```
 
 - **Enable SSH Service:**
 
@@ -167,9 +157,5 @@ save
   ```bash
   run show ip route
   ```
-
-
-
-By following this guide, you should be able to set up your VyOS system and configure basic firewall settings.
 
 
