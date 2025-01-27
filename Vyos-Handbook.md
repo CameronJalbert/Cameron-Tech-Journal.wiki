@@ -1,5 +1,5 @@
 
-By following this guide, you should be able to set up your VyOS system and configure basic firewall settings.
+Be able to set up your VyOS system and configure basic firewall settings.
 
 ## 1. Introduction to VyOS
 
