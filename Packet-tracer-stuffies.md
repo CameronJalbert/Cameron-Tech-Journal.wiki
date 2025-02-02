@@ -1,0 +1,74 @@
+**Tech Journal Entry for Lab 2-1 Subnet Design**
+
+
+## Commands to Navigate Different Modes on a Cisco Switch/Router
+Cisco devices have different operational modes for configuration:
+
+- **User EXEC Mode (`Switch>`):** Default mode with limited access.
+  ```sh
+  Switch>
+  ```
+- **Privileged EXEC Mode (`Switch#`):** Enables advanced commands.
+  ```sh
+  Switch> enable
+  ```
+- **Global Configuration Mode (`Switch(config)#`):** Used for device-wide settings.
+  ```sh
+  Switch# configure terminal
+  ```
+- **Interface Configuration Mode (`Switch(config-if)#`):** Used for VLANs and ports.
+  ```sh
+  Switch(config)# interface FastEthernet 0/1
+  ```
+
+## Commands to Create VLANs on a Switch
+Creating VLANs organizes the network into separate broadcast domains.
+
+```sh
+Switch(config)# vlan 100
+Switch(config-vlan)# name FacStaff
+Switch(config-vlan)# exit
+```
+To verify VLANs:
+```sh
+Switch# show vlan brief
+```
+
+## Setting Access and Trunk Ports on a Switch
+### **Assigning VLANs to Ports (Access Mode)**
+Used for connecting end-user devices to a specific VLAN.
+```sh
+Switch(config)# interface FastEthernet 0/10
+Switch(config-if)# switchport mode access
+Switch(config-if)# switchport access vlan 100
+Switch(config-if)# exit
+```
+
+### **Configuring Trunk Ports (For VLAN Tagging)**
+Used to pass multiple VLANs between switches.
+```sh
+Switch(config)# interface FastEthernet 0/1
+Switch(config-if)# switchport mode trunk
+Switch(config-if)# switchport trunk allowed vlan 100,110,130,140
+Switch(config-if)# exit
+```
+To verify:
+```sh
+Switch# show interfaces trunk
+```
+
+## Configuring Interfaces in Ranges
+This allows multiple ports to be configured simultaneously.
+
+```sh
+Switch(config)# interface range FastEthernet 0/4 - 12
+Switch(config-if-range)# switchport mode access
+Switch(config-if-range)# switchport access vlan 100
+Switch(config-if-range)# exit
+```
+```sh
+Switch(config)# interface range FastEthernet 0/13 - 20
+Switch(config-if-range)# switchport mode access
+Switch(config-if-range)# switchport access vlan 110
+Switch(config-if-range)# exit
+```
