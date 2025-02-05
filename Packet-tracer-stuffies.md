@@ -81,3 +81,5 @@ Switch(config-if-range)# switchport mode access
 Switch(config-if-range)# switchport access vlan 110
 Switch(config-if-range)# exit
 ```
+### Setting DHCP per VLAN and listing the server that provides the server
+![image](https://github.com/user-attachments/assets/3f343c63-83c4-44fe-a9d5-70120a4335af)
