@@ -17,3 +17,20 @@
 * You also need to list the source directory/full path of the rsa key “.pem”. 
 * You also need to know the default user of the machine you are connecting to or a user that is made. 
 * You also need the dns of the machine which can be found with the command (aws ec2 describe-instances) 
+
+
+# Connecting to Windows VIA RDP 
+* First you need to allow RDP in your security groups rules so that you can connect
+![image](https://github.com/user-attachments/assets/7d838ed5-e0e5-492a-a7cc-1e595898dbb8)
+
+* Then Decrypt the password of the rsa key used to launch the instance to begin with. In my case it is Dorm.pem.
+![image](https://github.com/user-attachments/assets/5e8bd5d7-35a7-450d-bb51-bc8e21ff8946)
+
+*Finally Download the rdp File so that you can remote desktop into the ec2. 
+ 
+![image](https://github.com/user-attachments/assets/18700efd-a7f1-45d5-8a9e-650da45afb3e)
+
+![image](https://github.com/user-attachments/assets/2ce6c46a-6d0e-4d52-b9d6-1c4b2d26c287)
+
+Be sure to also have your public DNS on hand as well as the decrypted password so that you can enter. 
+The default user for this machine *Should* be ec2-user
