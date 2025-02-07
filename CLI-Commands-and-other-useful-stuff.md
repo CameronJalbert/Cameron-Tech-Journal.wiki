@@ -34,3 +34,17 @@
 
 Be sure to also have your public DNS on hand as well as the decrypted password so that you can enter. 
 The default user for this machine *Should* be ec2-user
+
+
+### WORK IN PROGRESS FOR LATER 
+
+![image](https://github.com/user-attachments/assets/6bef47bf-57e4-4184-86f8-83b7f9eda825)
+![image](https://github.com/user-attachments/assets/6ed7c3a1-2e44-4ad8-8f48-b112471a5c78)
+
+![image](https://github.com/user-attachments/assets/8b4f70e5-ffc3-4246-87c8-280fbd2c25f9)
+![image](https://github.com/user-attachments/assets/d07ec802-0c5b-4671-8041-0fa38bc8ab79)
+
+![image](https://github.com/user-attachments/assets/4c1c85f4-c0d8-409f-8e13-be00e3477a35)
+![image](https://github.com/user-attachments/assets/8024f263-27e0-427b-94a1-877d0f731904)
+
+
