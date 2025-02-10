@@ -121,6 +121,13 @@ Network Address Translation (NAT) is essential for allowing internal devices to 
   set nat source rule <rule_number> source address <internal_network_CIDR>
   set nat source rule <rule_number> translation address masquerade
   ```
+### **DNS Forwarding:**
+
+```bash
+set service DNS forwarding listen-address (gateway)
+set service DNS forwarding allow-from (desired network/cidr)
+set service DNS forwarding system
+```
 
 ## 7. Routing Configuration
 
