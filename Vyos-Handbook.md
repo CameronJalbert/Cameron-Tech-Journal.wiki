@@ -42,7 +42,10 @@ Here are some fundamental commands to set up your VyOS system:
   ```bash
   set system name-server <DNS_IP_Address>
   ```
-
+- **Deleting Preconfigured DHCP:**
+   ```
+    delete interfaces ethernet eth(x) address dhcp
+   ```
 - **Configure User Authentication:**
 
 
