@@ -131,7 +131,9 @@ Setting up routing ensures that traffic is directed correctly between networks:
   ```bash
   set protocols static route <destination_network/CIDR> next-hop <next_hop_IP>
   ```
-
+  ```
+  set system name-server (for my labs I use the gateways)
+  ```
 ## 8. Committing and Saving Configuration
 
 After making configuration changes, always commit and save:
