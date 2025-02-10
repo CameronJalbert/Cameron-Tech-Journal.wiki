@@ -136,10 +136,10 @@ Setting up routing ensures that traffic is directed correctly between networks:
 - **Add a Static Route:**
 
   ```bash
-  set protocols static route <destination_network/CIDR> next-hop <next_hop_IP>
+  set protocols static route <destination_network/CIDR>(labs 0.0.0.0/0) next-hop <next_hop_IP>
   ```
   ```
-  set system name-server (for my labs I use the gateways)
+  set system name-server (routers IP)
   ```
 ## 8. Committing and Saving Configuration
 
