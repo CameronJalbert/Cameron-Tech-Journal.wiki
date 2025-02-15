@@ -169,5 +169,14 @@ save
   ```bash
   run show ip route
   ```
+set protocols rip interface eth2
+#share routes to the DMZ
+set protocols rip network 172.16.50.0/29
+set protocols rip interface eth0
+#share routes to the management network
+set protocols rip network '172.16.200.0/28'
+
+delete protocols rip interface eth2
+delete protocols rip network 172.16.50.0/29
 
 
