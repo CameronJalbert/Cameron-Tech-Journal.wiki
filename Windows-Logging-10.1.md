@@ -1,5 +1,3 @@
-# Wazuh + Active Directory + VyOS Lab Journal
-
 ## Lab Setup Overview
 
 This lab focused on deploying Active Directory Domain Services (AD DS) and Wazuh agents across Windows systems in a segmented network using VyOS firewalls. Documenting the process, issues encountered, and resolutions.
