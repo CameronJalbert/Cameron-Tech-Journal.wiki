@@ -15,3 +15,8 @@ Hi there! My name is Cameron Jalbert and this is my Tech journal. This is where 
 * [[SYS-360-CloudAdmin]]
 * [[NET-330]]
 * [[SEC-350]]
+
+## Senior:
+* [[SEC-335-EthHack]]
+* 
+*
