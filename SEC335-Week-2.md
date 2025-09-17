@@ -151,4 +151,6 @@ sudo nmap -n -sn 10.0.5.2-50 -oG - 2>/dev/null | tee /dev/tty | awk '/Status: Up
 
 ---
 
+## Scripts:
+* [portscanner.sh](https://github.com/CameronJalbert/Cameron-Tech-Journal/blob/main/portscanner.sh)
 
