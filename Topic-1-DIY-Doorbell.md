@@ -1,4 +1,3 @@
-# HomeGuard+: A DIY Privacy-Focused Smart Surveillance System
 
 ## Problem Statement
 Commercial home security systems are either expensive, cloud-dependent, or raise privacy concerns due to third-party access to video feeds. While DIY options exist, they often lack advanced features that provide real value beyond simple video monitoring. Homeowners need a cost-effective, private, and intelligent surveillance solution that enhances safety while maintaining full user control. **The problem is that affordable home surveillance solutions lack privacy-first intelligent features like stalker detection and facial recognition.**
