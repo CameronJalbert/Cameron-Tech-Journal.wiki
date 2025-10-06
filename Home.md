@@ -21,5 +21,6 @@ Hi there! My name is Cameron Jalbert and this is my Tech journal. This is where 
 * [[SYS-320]]
 *
 
-## [[Capstone Design]]
+## Capstone:
+* [[Capstone Design]]
 
