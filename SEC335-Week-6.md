@@ -98,7 +98,7 @@ boromir | BoRomir2000Z | ssh
 
 
 <hr>
-<h2>Detail sections (expandable)</h2>
+<h2>Detail sections</h2>
 <ul>
 <li>
 <p><code inline="">/etc/shadow</code> field format: <code inline="">username:$id$[rounds=N$]salt$hash:...</code></p>
