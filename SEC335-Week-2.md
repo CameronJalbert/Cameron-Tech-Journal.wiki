@@ -1,156 +1,123 @@
-# Host Discovery
 
----
+# Commands used (lab) — exact commands and snippets
+````markdown
+## Acquire / copy excerpts
+```bash
+ssh peregrin.took@10.0.5.21 'tail -n 3 /etc/passwd'  > etc_passwd.txt
+ssh root@10.0.5.21            'tail -n 3 /etc/shadow' > etc_shadow.txt
 
-## Overview
+# scp examples shown in lab screenshots
+scp root@10.0.5.21:/etc/shadow ./etc_shadow.txt
+scp peregrin.took@10.0.5.21:/etc/passwd ./etc_passwd.txt
+````
 
-This page documents quick host-discovery approaches used during lab work. The goal was to identify which hosts in `10.0.5.2`–`10.0.5.50` are alive and save those addresses to files for later use.
-
-Tools used:
-
-* `ping` (classic ICMP echo)
-* `fping` (parallelized ICMP probe tool)
-* `nmap` (versatile network scanner; used `-sn` for host discovery)
-* Shell utilities: `grep`, `awk`, `tee`, `seq`, `xargs`
-
----
-
-## Prerequisites
-
-* Run on Kali (or any Linux) with network access to the target range.
-* `nmap` and `fping` may require `sudo` to use raw sockets for certain probe techniques. If a command fails or acts differently, retry with `sudo`.
-
----
-
-## One-liners
-
-### 1) Classic `ping` loop — writes alive IPs to `sweep.txt`
+## Inspect files (terminal)
 
 ```bash
-for i in {2..50}; do
-  ping -c1 -W1 10.0.5.$i | grep -q "bytes from" && echo "10.0.5.$i";
-done > sweep.txt
+tail -n 3 /etc/passwd
+tail -n 3 /etc/shadow
+cat etc_passwd.txt
+cat etc_shadow.txt
 ```
 
-**`tee` variant (show + save):**
+## Extract / parse Galadriel fields (one-liners used)
 
 ```bash
-for i in {2..50}; do
-  ping -c1 -W1 10.0.5.$i | grep -q "bytes from" && echo "10.0.5.$i";
-done | tee sweep.txt
+# salt (handles rounds= present)
+awk -F: '/^galadriel:/{ split($2,a,"\\$"); print a[4] }' etc_shadow.txt
+
+# hash
+awk -F: '/^galadriel:/{ split($2,a,"\\$"); print a[5] }' etc_shadow.txt
+
+# parse and show algo, rounds, salt, hash
+awk -F: '/^galadriel:/{
+  split($2,a,"\\$");
+  if(a[3] ~ /^rounds=/){ print "algo="$a[2], "rounds="a[3], "salt="a[4], "hash="a[5] }
+  else { print "algo="$a[2], "rounds=default", "salt="a[3], "hash="a[4] }
+}' etc_shadow.txt
 ```
 
-**Notes:**
+**Galadriel full entry (from lab)**
 
-* `-c1` sends one ping packet. `-W1` waits 1 second for a reply (adjust for your network).
-* `grep -q "bytes from"` looks for the successful ping reply string and is distribution/language dependent (English `ping`). If your `ping` uses different output text, adapt the `grep` pattern.
+```
+galadriel:$6$rounds=1000$poPWvLT/CfA/sxS/$lHbu1oMqRV2aM18fkFPbJw25U2.POqhonSmaUpbzPIPVKl2IxS86Qq8q9v3fYu5Y6qlWwbmqekbL3g1vtPmlQ/:19143:0:99999:7:::
+```
 
-### 2) `fping` (fast parallel ICMP) — writes alive IPs to `sweep2.txt`
+## Prepare cracking input
 
 ```bash
-sudo fping -a -g 10.0.5.2 10.0.5.50 -t 200 2>/dev/null > sweep2.txt
+unshadow etc_passwd.txt etc_shadow.txt > unshadowed.txt
+head -n 6 unshadowed.txt
 ```
 
-**`tee` variant (show + save):**
+## John the Ripper (commands from lab)
 
 ```bash
-sudo fping -a -g 10.0.5.2 10.0.5.50 -t 200 2>/dev/null | tee sweep2.txt
+john --wordlist=/home/champuser/sec335/rockyou.txt --format=sha512crypt unshadowed.txt
+john --show unshadowed.txt
+john --status
 ```
 
-**Notes:**
-
-* `-g start end` expands the range.
-* `-a` prints alive hosts only.
-* `-t 200` sets timeout to 200 ms (tune to network conditions).
-* `fping` prints timeout/unreachable messages to `stderr`, so `2>/dev/null` removes noise and leaves one IP per line on `stdout`.
-* `sudo` may be required depending on system capabilities.
-
-### 3) `nmap` host-discovery (`-sn`) — writes alive IPs to `sweep3.txt`
+## Hashcat (commands from lab)
 
 ```bash
-sudo nmap -n -sn 10.0.5.2-50 -oG - 2>/dev/null | awk '/Status: Up/ {print $2}' > sweep3.txt
+# mode 1800 = sha512crypt
+hashcat -m 1800 -a 0 -o outputd.txt unshadowed.txt /home/champuser/sec335/rockyou.txt
+hashcat -m 1800 --show unshadowed.txt
 ```
 
-**`tee` variant (show + save):**
+## Python verification / recreate hash (examples shown)
 
 ```bash
-sudo nmap -n -sn 10.0.5.2-50 -oG - 2>/dev/null | tee /dev/tty | awk '/Status: Up/ {print $2}' > sweep3.txt
+# builtin crypt
+python3 - <<'PY'
+import crypt
+print(crypt.crypt("GUESSPASSWORD","$6$rounds=1000$poPWvLT/CfA/sxS/"))
+PY
+
+# passlib example (used in lab screenshots)
+python3 - <<'PY'
+from passlib.hash import sha512_crypt
+print(sha512_crypt.hash("BoRomir2000Z", salt="UvKLGar/VwtqFGCE", rounds=1000))
+PY
 ```
 
-**Notes:**
+## Small utilities referenced
 
-* `-sn` = host discovery only (no port scan).
-* `-n` = skip DNS resolution.
-* `-oG -` = output grepable format to stdout.
-* `awk '/Status: Up/ {print $2}'` extracts the IP address from lines like: `Host: 10.0.5.21 ()\tStatus: Up`.
-* `2>/dev/null` drops nmap’s stderr noise. If you want to debug, remove that redirection.
-* `sudo` recommended: on Linux nmap will prefer ARP scans for L2 hosts when run with privileges.
+```bash
+# inspect SecLists folder (lab required)
+ls -la /usr/share/seclists/Passwords/Common-Credentials
+tree -L 2 /usr/share/seclists/Passwords/Common-Credentials
+
+# sample random lines from a wordlist
+shuf -n 10 /usr/share/wordlists/rockyou.txt
+```
 
 ---
 
-## Breakdown of the commands (bit-by-bit)
+# What was learned (concise points)
 
-### ping loop
-
-* `for i in {2..50}; do ...; done` — loops through the numeric suffix for the IP.
-* `ping -c1 -W1 10.0.5.$i` — send one ICMP echo (fast) and wait 1 second.
-* `grep -q "bytes from"` — quiet grep that tests for the reply string.
-* `&& echo "10.0.5.$i"` — print the IP only on success.
-* `> sweep.txt` — redirect final output (overwrites).
-
-### fping
-
-* `sudo fping` — run as root for raw socket use.
-* `-a` — print only alive hosts.
-* `-g 10.0.5.2 10.0.5.50` — generate and probe the range.
-* `-t 200` — timeout in ms.
-* `2>/dev/null` — remove fping’s `stderr` noise (timeouts/unreachables go there).
-* `> sweep2.txt` — save alive IPs.
-
-### nmap
-
-* `sudo nmap` — root often required for ARP-based discovery and raw probes.
-* `-n` — skip DNS lookup to speed up results.
-* `-sn` — host discovery only.
-* `10.0.5.2-50` — the target range (nmap range shorthand).
-* `-oG -` — grepable output to stdout.
-* `2>/dev/null` — quiet noisy stderr messages.
-* `awk '/Status: Up/ {print $2}'` — extract the IP from the `Status: Up` line.
+* **Hash type:** `$6$` in `/etc/shadow` = **sha512crypt (glibc/libxcrypt)**.
+* **Rounds meaning:** `rounds=1000` tells the sha512-crypt routine to iterate 1,000 internal rounds when deriving the stored hash; higher rounds slow offline cracking.
+* **Salt purpose:** `poPWvLT/CfA/sxS/` is a per-account random salt stored in the shadow field; it prevents reuse of precomputed rainbow tables and makes identical passwords produce different hashes.
+* **Full verification string:** use the salt spec `$6$rounds=1000$poPWvLT/CfA/sxS/` to recreate/verify candidate passwords with `crypt` or `passlib`.
+* **unshadow is required:** `unshadow` merges `/etc/passwd` + `/etc/shadow` into a file John/Hashcat can consume and lets tools map cracked hashes to usernames.
+* **Tool mappings:** John auto-detects `sha512crypt` (use `--format=sha512crypt` to force). Hashcat uses **mode `1800`** for sha512crypt.
+* **Practical cracking workflow used:** start with targeted/smaller wordlists (common credentials), escalate to `rockyou.txt`. Results shown in lab came from running John/Hashcat with `rockyou.txt`.
+* **Performance notes:** `sha512crypt` with iterations is intentionally slow; GPUs help (hashcat) but increasing `rounds` reduces cracking throughput.
+* **Security takeaway:** salted + iterated sha512 is stronger than unsalted/MD5, but modern best practice is memory-hard algorithms (bcrypt/Argon2) and large iteration/work factors plus strong passwords.
+* **Operational risk:** possession of `/etc/shadow` + wordlists + cracking tools enables offline attack — protect shadow files and limit root access.
 
 ---
 
-## Observations & reflections
+<details>
+<summary>Extra: quick mappings & short reminders</summary>
 
-* **Ping vs fping:** On the wire both look the same — ICMP Echo Request/Reply. `fping` simply parallelizes/optimizes probes and is useful when scanning many addresses quickly.
-* **nmap differences:** `nmap -sn` may use multiple probe types (ICMP echo, ICMP timestamp, TCP/UDP probes, or ARP when on the same L2). That can result in additional ICMP types and `Destination Unreachable` messages in packet captures. On local networks, privileged `nmap` uses ARP and is faster/more reliable for host discovery.
-* **Permissions matter:** `sudo` gives nmap and fping the raw-socket privileges they need to use their full feature set and to default to ARP on local networks. If you run them without `sudo`, behavior may fall back to other probe types.
-* **Timezone/language caveat for `grep`:** `ping` output strings can differ by locale. If `grep -q "bytes from"` fails for you, check `ping`'s response language and change the pattern (e.g., `grep -q "from"` or inspect `ping` output manually).
-* **Timeout tuning:** Short timeouts (`-W1` / `-t 200`) speed the sweep but may drop slow hosts. For unreliable Wi-Fi or congested networks, increase the timeout.
-* **`tee` usage:** `tee` is handy when you want to both observe the live results and save them. `tee filename` writes stdin to filename and passes it through to stdout.
-* **Race conditions in parallel scans:** If you run truly parallel commands that write to the same file without using atomic append, you can cause interleaving. The one-liners here use single-process output redirection so they are safe. For heavy parallel tools (e.g., `xargs -P`), consider per-process temporary files and `sort -u` to merge.
+* `/etc/shadow` format: `username:$id$[rounds=N$]salt$hash:...`
+* `$1$` = MD5, `$5$` = sha256crypt, `$6$` = sha512crypt.
+* Hashcat mode → `$6$` = `-m 1800`.
+* John format name = `sha512crypt` (or auto-detect).
+* To verify candidate quickly use Python `crypt` (builtin) or `passlib.sha512_crypt.verify`.
 
----
-
-## Quick troubleshooting
-
-* If no hosts appear: confirm your machine’s IP and route. `ip a`, `ip route`.
-* If `nmap` reports fewer hosts as "up" than `fping`: check if `nmap` used ARP (local) vs ICMP/TCP. Try `sudo nmap --send-ip -sn` (or run with `-Pn` to skip host discovery) to force different behaviors for debugging.
-* If `fping` errors about privileges: run with `sudo`.
-* Confirm your capture: use `tcpdump -i eth0 host 10.0.5.21 -w /tmp/cap.pcap` while running the scan, then open `/tmp/cap.pcap` in Wireshark and filter `arp or icmp`.
-
-
-
----
-
-## References / Further reading
-
-* `man nmap` — read about `-sn`, `-oG` and discovery options.
-* `man fping` — see `-g`, `-a`, and `-t`.
-* `man ping` — check `-c` and `-W` flags.
-* `man tee`, `man awk`, `man grep` — quick references for text pipeline utilities.
-
----
-
-## Scripts:
-* [portscanner.sh](https://github.com/CameronJalbert/Cameron-Tech-Journal/blob/main/portscanner.sh)
-
+</details>
+```
