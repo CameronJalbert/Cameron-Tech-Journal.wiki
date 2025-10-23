@@ -8,3 +8,4 @@
 * [[SEC335-Week-4]]
 * [[SEC335-Week-5]]
 * [[SEC335-Week-6]]
+* [[SEC335-Week-7]]
