@@ -25,4 +25,4 @@ Hi there! My name is Cameron Jalbert and this is my Tech journal. This is where 
 * [[Capstone Design]] - Topic Ideas
 * [[Literature Review]]
 * [[Methodology]]
-
+* [[PreMethodology]]
