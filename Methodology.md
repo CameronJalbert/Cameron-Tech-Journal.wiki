@@ -1,5 +1,3 @@
-
-<h1>Methodology</h1>
 <h2><strong>Part 1 – Environment &amp; Router Setup</strong></h2>
 <h3><strong>Overview</strong></h3>
 <p>The environment is built around an <strong>OpenWRT-based router</strong> that acts as the central controller for all network segmentation and device management.<br>
