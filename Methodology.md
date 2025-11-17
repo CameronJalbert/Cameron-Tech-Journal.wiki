@@ -1941,5 +1941,692 @@ Restart web service | `nssm restart HomeGuardWeb` | Requires NSSM
 
 ---
 
+# Part 1 – Router & Network Build (OpenWRT)
+
+> Goal: Configure an OpenWRT router with three isolated networks:  
+> **LAN (192.168.10.0/24)**, **CAMERA (192.168.20.0/24)**, **MGMT (192.168.30.0/24)**,  
+> and basic firewall rules to support the HomeGuard server + camera layout.
+
+> Assumption: Your router is already running OpenWRT with LuCI (web UI) enabled.
+
+---
+
+## Step 1 – Factory Reset and Initial Login (If Needed)
+
+1. If this router has old configs, perform a reset:
+   - Press and hold the **RESET** button per vendor instructions  
+     **or**  
+   - In LuCI: **System → Backup / Flash Firmware → Perform reset**.
+2. Connect a laptop/PC to any LAN port (e.g. LAN1).
+3. Set the PC to obtain IP via DHCP.
+4. Open a browser and go to:
+   ```text
+   http://192.168.1.1
+
+
+5. Set a **root password** when prompted.
+
+📸 Screenshot: LuCI login screen and password setup.
+
+---
+
+## Step 2 – Change Default LAN Network to 192.168.10.0/24
+
+1. In LuCI, go to:
+   **Network → Interfaces**.
+2. Click **Edit** on the `LAN` interface.
+3. Under the **General Settings** tab:
+
+   * IPv4 address: `192.168.10.1`
+   * IPv4 netmask: `255.255.255.0`
+   * IPv4 gateway: *(leave empty for now or your WAN router if applicable)*
+4. Click the **DHCP Server** tab → **General Setup**:
+
+   * Ensure **“Ignore interface”** is **unchecked**.
+   * Start: `100`
+   * Limit: `150`
+     (This gives pool `192.168.10.100 – 192.168.10.249`.)
+   * Lease time: `12h` (or your preference).
+5. Click **Save & Apply**.
+6. Your PC will get a new IP like `192.168.10.100`. Reconnect if needed.
+7. Log back into LuCI at:
+
+   ```text
+   http://192.168.10.1
+   ```
+
+📸 Screenshot: LAN interface page showing `192.168.10.1`.
+
+---
+
+## Step 3 – Identify Physical LAN Ports (lan1, lan2, lan3, etc.)
+
+> This step maps physical ports to logical devices (lan1, lan2, lan3).
+
+1. In LuCI, go to:
+   **Network → Devices**.
+2. Locate devices named like:
+
+   * `lan1`, `lan2`, `lan3`, `wan` (names can vary slightly).
+3. Decide your usage:
+
+   * `lan1` → **LAN** (trusted clients / normal devices)
+   * `lan2` → **CAMERA** (doorbell camera)
+   * `lan3` → **MGMT** (HomeGuard server and admin devices)
+4. Physically label/remember these port mappings.
+
+📸 Screenshot: Devices page showing lan1/lan2/lan3.
+
+---
+
+## Step 4 – Create CAMERA Network (192.168.20.0/24) on lan2
+
+1. In LuCI, go to:
+   **Network → Interfaces → Add new interface…**
+2. Interface name: `camera`
+3. Protocol: `Static address`
+4. Device: **lan2** (or the port you chose for CAMERA).
+5. Click **Create interface**.
+6. On the new interface page (**General Settings**):
+
+   * IPv4 address: `192.168.20.1`
+   * IPv4 netmask: `255.255.255.0`
+   * IPv4 gateway: *(leave blank – no upstream)*
+   * DNS server: *(leave blank or set to router if needed)*
+7. Go to the **DHCP Server** tab:
+
+   * Make sure **“Ignore interface”** is **unchecked**.
+   * Start: `100`
+   * Limit: `100`
+     (CAMERA pool: `192.168.20.100 – 192.168.20.199`.)
+8. Click **Save** (but don’t Apply yet).
+
+📸 Screenshot: CAMERA interface configuration page.
+
+---
+
+## Step 5 – Create MGMT Network (192.168.30.0/24) on lan3
+
+1. In LuCI: **Network → Interfaces → Add new interface…**
+2. Interface name: `mgmt`
+3. Protocol: `Static address`
+4. Device: **lan3** (port dedicated to management / HomeGuard server).
+5. Click **Create interface**.
+6. Under **General Settings**:
+
+   * IPv4 address: `192.168.30.1`
+   * IPv4 netmask: `255.255.255.0`
+   * IPv4 gateway: *(leave blank or set per your upstream design)*
+   * DNS server: *(optional)*
+7. Under **DHCP Server → General Setup**:
+
+   * Ensure **“Ignore interface”** is **unchecked**.
+   * Start: `100`
+   * Limit: `100`
+     (MGMT pool: `192.168.30.100 – 192.168.30.199`.)
+8. Click **Save & Apply**.
+
+📸 Screenshot: MGMT interface configuration page.
+
+---
+
+## Step 6 – Configure Firewall Zones
+
+1. In LuCI, go to:
+   **Network → Firewall → General Settings**.
+2. Confirm there is a `lan` zone:
+
+   * Covered networks: `lan`
+   * Input: `accept`
+   * Output: `accept`
+   * Forward: `reject`
+3. Add a **CAMERA** zone:
+
+   * Click **Add** under Zones.
+   * Name: `camera`
+   * Covered networks: check `camera`
+   * Input: `reject`
+   * Output: `accept`
+   * Forward: `reject`
+   * Masquerading: **unchecked**
+   * MSS clamping: **unchecked**
+   * Click **Save**.
+4. Add a **MGMT** zone:
+
+   * Click **Add** under Zones.
+   * Name: `mgmt`
+   * Covered networks: check `mgmt`
+   * Input: `accept`
+   * Output: `accept`
+   * Forward: `reject`
+   * Masquerading: **unchecked**
+   * MSS clamping: **unchecked**
+   * Click **Save**.
+
+📸 Screenshot: Firewall zones page showing `lan`, `camera`, `mgmt`.
+
+---
+
+## Step 7 – Configure Zone Forwardings
+
+1. Still on **Network → Firewall → General Settings**.
+2. Under **Zone → Forwardings**, set:
+
+   * From **mgmt** → To **lan** (allow mgmt to reach LAN).
+   * From **mgmt** → To **camera** (allow mgmt to reach cameras).
+   * Optionally: From **lan** → To **mgmt** (allow LAN clients to reach HomeGuard server).
+3. Ensure there is **no** forwarding **from camera → lan** or **camera → mgmt**.
+4. Click **Save & Apply**.
+
+📸 Screenshot: Zone forwarding diagram showing mgmt→lan, mgmt→camera.
+
+---
+
+## Step 8 – Optional: Block CAMERA From the Internet
+
+> If this router has a WAN uplink, ensure CAMERA cannot reach the Internet.
+
+1. On the same Firewall page, verify:
+
+   * `camera` zone has **no** forwarding to `wan`.
+2. If a default `lan → wan` forwarding exists, make sure `camera` is **not** part of the `lan` zone.
+3. Click **Save & Apply** if changes were made.
+
+---
+
+## Step 9 – Add Explicit Rules for HomeGuard Services (Ports 8080 & 5000)
+
+> These rules ensure clients in LAN/MGMT can reach the HomeGuard server’s dashboard and webhook on the MGMT network.
+
+### 9.1 – Allow LAN → MGMT on 8080 (Web Dashboard / Feed)
+
+1. Go to: **Network → Firewall → Traffic Rules**.
+2. Click **Add**.
+3. Set:
+
+   * Name: `allow_lan_to_mgmt_8080`
+   * Protocol: `TCP`
+   * Source zone: `lan`
+   * Destination zone: `mgmt`
+   * Destination port: `8080`
+4. Click **Save**.
+
+### 9.2 – Allow MGMT → MGMT on 5000 (Webhook – if used across hosts)
+
+> If `alert_server.py` and `ai_detect.py` run on the **same** HomeGuard server, you don’t actually need router rules for 5000. This rule is only if other mgmt hosts might send alerts.
+
+1. Still under **Traffic Rules**, click **Add**.
+2. Set:
+
+   * Name: `allow_mgmt_5000`
+   * Protocol: `TCP`
+   * Source zone: `mgmt`
+   * Destination zone: `mgmt`
+   * Destination port: `5000`
+3. Click **Save & Apply**.
+
+📸 Screenshot: Traffic rules list showing `allow_lan_to_mgmt_8080` and (if used) `allow_mgmt_5000`.
+
+---
+
+## Step 10 – Basic Network Verification From Clients
+
+### 10.1 – Verify LAN Network
+
+1. Plug a test PC into **LAN port (lan1)**.
+2. Ensure NIC is set to DHCP.
+3. Check its IP:
+
+   * Should be in `192.168.10.100–199` range with gateway `192.168.10.1`.
+4. Ping router:
+
+   ```bash
+   ping 192.168.10.1
+   ```
+
+---
+
+### 10.2 – Verify CAMERA Network
+
+1. Plug the **camera** into **lan2** (CAMERA port).
+2. Access the camera (either via its own UI or temporary PC on same port) and set its static IP:
+
+   * IP: `192.168.20.2`
+   * Subnet: `255.255.255.0`
+   * Gateway: `192.168.20.1`
+   * DNS: `192.168.20.1`
+3. Later, from the HomeGuard server on MGMT, you will ping `192.168.20.2` (covered in the Camera Integration part).
+
+---
+
+### 10.3 – Verify MGMT Network
+
+1. Plug the **HomeGuard server** into **lan3** (MGMT port).
+2. Use the static IP config from the Windows part:
+
+   * IP: `192.168.30.10`
+   * Subnet: `255.255.255.0`
+   * Gateway: `192.168.30.1`
+   * DNS: `192.168.30.1`
+3. From:
+
+   * **MGMT server**:
+
+     ```powershell
+     Test-Connection 192.168.30.1 -Count 4
+     ```
+   * **LAN client**:
+
+     ```bash
+     ping 192.168.30.10
+     ```
+
+✅ Expected:
+
+* LAN client ↔ Router (192.168.10.1) → works.
+* MGMT server ↔ Router (192.168.30.1) → works.
+* LAN client → HomeGuard server (192.168.30.10) on TCP 8080 (after server is built) → allowed.
+* Camera resides in `192.168.20.0/24`, reachable only from MGMT (and optionally from LAN if later allowed, but not needed directly).
+
+📸 Screenshots:
+
+* IP configuration from a LAN client.
+* IP configuration from the HomeGuard server on MGMT.
+* LuCI firewall overview showing zones and forwards.
+
+---
+
+## Step 11 – Part 1 Verification Checklist
+
+* [ ] LAN interface set to `192.168.10.1/24` with DHCP enabled.
+* [ ] CAMERA interface `camera` set on `lan2` with `192.168.20.1/24` + DHCP.
+* [ ] MGMT interface `mgmt` set on `lan3` with `192.168.30.1/24` + DHCP.
+* [ ] Firewall zones: `lan`, `camera`, `mgmt` correctly configured.
+* [ ] Forwardings: `mgmt → lan`, `mgmt → camera` present; **no** `camera → lan/mgmt`.
+* [ ] Traffic rules for `allow_lan_to_mgmt_8080` (and optional `allow_mgmt_5000`) exist.
+* [ ] LAN client, MGMT server, and camera all get/hold correct IPs and can ping as expected.
+
+---
+
+
+# Part 11 – YOLO Detection Upgrade (Advanced / Optional)
+
+> Goal: Replace/augment basic Haar-based detection with a **YOLO-based object detector** trained on your own footage (e.g., detect `person`, `package`, or `unknown` at the door).
+
+> Note: This assumes the **core HomeGuard system is already working** (Parts 1–10).
+
+---
+
+## Step 1 – Create a YOLO Environment on the HomeGuard Server
+
+1. Open **PowerShell** as Administrator on the HomeGuard server.
+2. (Optional but recommended) Create a virtual environment for YOLO:
+
+   ```powershell
+   cd C:\HomeGuard
+   python -m venv yolo-env
+   .\yolo-env\Scripts\Activate.ps1
+
+
+3. Install **PyTorch** and **Ultralytics YOLO** (this will pull dependencies):
+
+   ```powershell
+   pip install torch torchvision torchaudio --index-url https://download.pytorch.org/whl/cu121
+   pip install ultralytics
+   ```
+
+4. Verify YOLO is available:
+
+   ```powershell
+   yolo --help
+   ```
+
+✅ Expected: YOLO CLI help text prints with available subcommands.
+
+📸 Screenshot: PowerShell showing successful `yolo --help`.
+
+---
+
+## Step 2 – Prepare a Dataset From Existing Footage
+
+> We will export still images from your existing `C:\HomeGuard\footage` and label them for training.
+
+1. Create dataset directories:
+
+   ```powershell
+   New-Item -ItemType Directory -Force -Path "C:\HomeGuard\datasets\yolo"
+   New-Item -ItemType Directory -Force -Path "C:\HomeGuard\datasets\yolo\images"
+   New-Item -ItemType Directory -Force -Path "C:\HomeGuard\datasets\yolo\labels"
+   ```
+
+2. Copy a subset of meaningful images:
+
+   * Choose **good variety**: daytime/nighttime, different distances, with/without people, packages, etc.
+
+   Example (simple bulk copy of existing frames):
+
+   ```powershell
+   Copy-Item "C:\HomeGuard\footage\*.jpg" "C:\HomeGuard\datasets\yolo\images" -Force
+   ```
+
+3. Optionally prune:
+
+   * Manually remove useless/empty frames from `C:\HomeGuard\datasets\yolo\images` using File Explorer.
+
+📸 Screenshot: `C:\HomeGuard\datasets\yolo\images` with a diverse set of frames.
+
+---
+
+## Step 3 – Install a Labeling Tool (LabelImg)
+
+> We’ll use **LabelImg** to create YOLO-format bounding boxes and labels.
+
+1. With your YOLO venv still activated:
+
+   ```powershell
+   pip install labelImg
+   ```
+
+2. Launch LabelImg:
+
+   ```powershell
+   labelImg
+   ```
+
+3. In LabelImg:
+
+   * Set **Open Dir** to:
+
+     ```text
+     C:\HomeGuard\datasets\yolo\images
+     ```
+   * Set **Save Dir** to:
+
+     ```text
+     C:\HomeGuard\datasets\yolo\labels
+     ```
+   * Set **YOLO** format (from the menu: `View → YOLO` or `PascalVOC/YOLO` selector, depending on version).
+
+4. Define the class list (examples):
+
+   * `person`
+   * `package`
+   * `vehicle` (if you care about driveway)
+   * `unknown`
+
+5. For each image:
+
+   * Draw bounding boxes around objects of interest.
+   * Assign the correct class label.
+   * Save → This creates a `.txt` file in `labels` with YOLO-format annotations.
+
+✅ Expected: For each `image.jpg`, there is a corresponding `image.txt` in `labels`.
+
+📸 Screenshot: LabelImg window with boxes drawn and classes selected.
+
+---
+
+## Step 4 – Organize Dataset Into Train / Val Splits
+
+1. Create `train` and `val` subdirectories:
+
+   ```powershell
+   New-Item -ItemType Directory -Force -Path "C:\HomeGuard\datasets\yolo\images\train"
+   New-Item -ItemType Directory -Force -Path "C:\HomeGuard\datasets\yolo\images\val"
+   New-Item -ItemType Directory -Force -Path "C:\HomeGuard\datasets\yolo\labels\train"
+   New-Item -ItemType Directory -Force -Path "C:\HomeGuard\datasets\yolo\labels\val"
+   ```
+
+2. Decide roughly **80% train / 20% val**.
+
+3. Move images and labels together. Example (manual selection is recommended):
+
+   * Move some images to train:
+
+     ```powershell
+     Move-Item "C:\HomeGuard\datasets\yolo\images\img001.jpg" "C:\HomeGuard\datasets\yolo\images\train"
+     ```
+
+   * Move its label likewise:
+
+     ```powershell
+     Move-Item "C:\HomeGuard\datasets\yolo\labels\img001.txt" "C:\HomeGuard\datasets\yolo\labels\train"
+     ```
+
+   * Repeat for val subset:
+
+     ```powershell
+     Move-Item "C:\HomeGuard\datasets\yolo\images\img050.jpg" "C:\HomeGuard\datasets\yolo\images\val"
+     Move-Item "C:\HomeGuard\datasets\yolo\labels\img050.txt" "C:\HomeGuard\datasets\yolo\labels\val"
+     ```
+
+> Ensure that **every image in train/val has a matching label file** and vice versa.
+
+📸 Screenshot: Directory tree under `datasets\yolo` showing `images\train/val` and `labels\train/val`.
+
+---
+
+## Step 5 – Create YOLO Dataset Config File
+
+1. Create a YAML config:
+
+   ```text
+   C:\HomeGuard\datasets\yolo\homeguard.yaml
+   ```
+
+2. Paste:
+
+   ```yaml
+   path: C:\HomeGuard\datasets\yolo
+
+   train: images/train
+   val: images/val
+
+   names:
+     0: person
+     1: package
+     2: vehicle
+     3: unknown
+   ```
+
+3. Save the file.
+
+✅ Expected: YOLO now knows where your images/labels live and which classes exist.
+
+---
+
+## Step 6 – Train a YOLO Model
+
+> We’ll use **YOLOv8n** (nano) or **YOLOv8s** (small) depending on compute. Start with `yolov8n.pt` for speed.
+
+1. Ensure venv is active:
+
+   ```powershell
+   cd C:\HomeGuard
+   .\yolo-env\Scripts\Activate.ps1
+   ```
+
+2. Run YOLO training:
+
+   ```powershell
+   yolo detect train model=yolov8n.pt data="C:\HomeGuard\datasets\yolo\homeguard.yaml" epochs=50 imgsz=640 project="C:\HomeGuard\models" name="homeguard_yolov8n"
+   ```
+
+   * `epochs=50` is a starting point; adjust depending on dataset size and training time.
+   * `project` and `name` control output directory.
+
+3. Wait for training to complete. YOLO will create folders like:
+
+   ```text
+   C:\HomeGuard\models\homeguard_yolov8n\
+     ├── weights\
+     │   ├── last.pt
+     │   └── best.pt
+     └── ...
+   ```
+
+✅ Expected: `best.pt` exists with your trained weights.
+
+📸 Screenshot: YOLO training summary and `models\homeguard_yolov8n\weights` contents.
+
+---
+
+## Step 7 – Create YOLO-Based Detection Script
+
+> This will replace or augment `ai_detect.py`.
+
+1. Create a new script:
+
+   ```text
+   C:\HomeGuard\yolo_detect.py
+   ```
+
+2. Paste:
+
+   ```python
+   from ultralytics import YOLO
+   import cv2
+   import datetime
+   import os
+   import requests
+
+   # Path to your trained model
+   model_path = r"C:\HomeGuard\models\homeguard_yolov8n\weights\best.pt"
+   model = YOLO(model_path)
+
+   rtsp_url = "rtsp://192.168.20.2:554/stream"
+   output_dir = r"C:\HomeGuard\footage"
+   webhook_url = "http://192.168.30.10:5000/alert"  # same alert server as before
+
+   camera = cv2.VideoCapture(rtsp_url)
+
+   # Minimum confidence to treat a detection as valid
+   MIN_CONF = 0.5
+
+   while True:
+       ret, frame = camera.read()
+       if not ret:
+           break
+
+       # Run YOLO inference
+       results = model(frame, verbose=False)
+
+       detections_found = False
+       labels = []
+
+       for r in results:
+           boxes = r.boxes
+           for box in boxes:
+               conf = float(box.conf[0].item())
+               cls_id = int(box.cls[0].item())
+               if conf < MIN_CONF:
+                   continue
+               class_name = model.names[cls_id]
+               detections_found = True
+               labels.append(f"{class_name}:{conf:.2f}")
+
+       if detections_found:
+           timestamp = datetime.datetime.now().strftime("%Y%m%d_%H%M%S")
+           filename = os.path.join(output_dir, f"yolo_{timestamp}.jpg")
+           cv2.imwrite(filename, frame)
+
+           # Build event message
+           label_str = ", ".join(labels)
+           payload = {
+               "event": f"YOLO Detected: {label_str}",
+               "time": timestamp,
+               "file": filename
+           }
+
+           try:
+               requests.post(webhook_url, json=payload, timeout=3)
+           except Exception as e:
+               print(f"Failed to send webhook: {e}")
+   ```
+
+3. Save the file.
+
+---
+
+## Step 8 – Test YOLO Detection
+
+1. Start your alert server (if not already running as a service):
+
+   ```powershell
+   cd C:\HomeGuard
+   python .\alert_server.py
+   ```
+
+   *(Or confirm the service handling it is running.)*
+
+2. In another PowerShell window, activate YOLO env and run:
+
+   ```powershell
+   cd C:\HomeGuard
+   .\yolo-env\Scripts\Activate.ps1
+   python .\yolo_detect.py
+   ```
+
+3. Stand in front of the camera, hold a package, or create scenarios matching your labels.
+
+4. After a minute, stop with `Ctrl + C`.
+
+5. Check for YOLO detections:
+
+   ```powershell
+   Get-ChildItem "C:\HomeGuard\footage" | Where-Object { $_.Name -like "yolo_*.jpg" }
+   Get-Content "C:\HomeGuard\logs\alerts.log" -Tail 20
+   ```
+
+✅ Expected:
+
+* `yolo_*.jpg` files saved.
+* `alerts.log` entries like: `YOLO Detected: person:0.87, package:0.78`.
+
+📸 Screenshot: YOLO detection images and log entries.
+
+---
+
+## Step 9 – Integrate YOLO into Production Flow
+
+> Decide if YOLO **replaces** the Haar cascade or runs **in parallel**.
+
+### Option A – Replace Haar with YOLO
+
+1. Disable `ai_detect.py` scheduled usage and switch to `yolo_detect.py`.
+
+2. Update any service or scheduled task that pointed to `ai_detect.py` to now run:
+
+   ```powershell
+   python C:\HomeGuard\yolo_detect.py
+   ```
+
+3. (Optional) Remove Haar-based script or keep as fallback.
+
+### Option B – Run YOLO Only on Haar Triggers (Advanced)
+
+> Not fully scripted here, but general idea:
+
+* Keep Haar motion/face detection lightweight.
+* When Haar detects something, call a small script to grab a few frames and run YOLO on them for classification.
+
+*(You can later extend this doc if you implement this hybrid mode.)*
+
+---
+
+## Step 10 – Part 11 Verification Checklist
+
+* [ ] YOLO environment (`yolo-env`) created and `ultralytics` installed.
+* [ ] Dataset built from real footage and labeled via LabelImg.
+* [ ] `homeguard.yaml` dataset config file created and used for training.
+* [ ] Training completed successfully; `best.pt` exists.
+* [ ] `yolo_detect.py` runs and logs detections to `alerts.log`.
+* [ ] Detections reflect your custom labels (`person`, `package`, etc.).
+* [ ] (If desired) YOLO is now the primary detection engine in your production pipeline.
+
+---
+
+
+
 
 
