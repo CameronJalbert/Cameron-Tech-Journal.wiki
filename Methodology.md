@@ -1,884 +1,1945 @@
-<h2><strong>Part 1 – Environment &amp; Router Setup</strong></h2>
-<h3><strong>Overview</strong></h3>
-<p>The environment is built around an <strong>OpenWRT-based router</strong> that acts as the central controller for all network segmentation and device management.<br>
-The goal of this stage is to establish the foundation of the network topology, ensure isolated communication between zones, and prepare for external secure access using <strong>Tailscale</strong>.</p>
-<hr>
-<h3><strong>1. Hardware Preparation</strong></h3>
 
-Component | Description
--- | --
-Router | Stand-alone consumer router flashed with OpenWRT (stable build)
-Server | Windows 10/11 Pro machine hosting HomeGuard+ services
-Camera Module | IP camera / Doorbell unit (local LAN)
-Client | Smartphone / Laptop for Tailscale access
+# Part 1 – Windows Server Base Setup
+
+> Goal: Prepare the Windows 10/11 Pro machine that will run all HomeGuard+ services (camera feed relay, motion/AI detection, dashboard, backups).
+
+---
+
+## Step 1 – Confirm OS and Permissions
+
+1. Log into the Windows machine that will act as the **HomeGuard+ Server**.
+2. Confirm the OS is **Windows 10/11 Pro (64-bit)**.
+3. Make sure you are using an **Administrator** account.
+4. Create a working folder:
+   ```powershell
+   New-Item -ItemType Directory -Force -Path "C:\HomeGuard"
 
 
-<hr>
-<h3><strong>2. Assign Static IP</strong></h3>
-<p>Run in PowerShell (Admin):</p>
-<pre><code class="language-powershell">New-NetIPAddress -InterfaceAlias "Ethernet" -IPAddress 192.168.30.10 -PrefixLength 24 -DefaultGateway 192.168.30.1
-Set-DnsClientServerAddress -InterfaceAlias "Ethernet" -ServerAddresses 192.168.30.1
-</code></pre>
-<p>Confirm:</p>
-<pre><code class="language-powershell">Get-NetIPAddress
-</code></pre>
-<hr>
-<h3><strong>3. Enable Remote Management &amp; Firewall Rules</strong></h3>
-<pre><code class="language-powershell">Enable-PSRemoting -Force
-Set-NetFirewallRule -DisplayGroup "Windows Remote Management" -Enabled True
-Set-NetFirewallRule -DisplayGroup "File and Printer Sharing" -Enabled True
-</code></pre>
-<hr>
-<h3><strong>4. Install Tailscale on Windows</strong></h3>
-<pre><code class="language-powershell">msiexec /i https://pkgs.tailscale.com/stable/tailscale-setup-latest.msi /qn
-tailscale up --authkey &lt;AUTH_KEY&gt; --hostname HomeGuard-Server
-</code></pre>
-<p>Confirm connectivity with:</p>
-<pre><code class="language-powershell">tailscale status
-</code></pre>
-<hr>
-<h3><strong>5. Create Directories for System Logs and Footage</strong></h3>
-<pre><code class="language-powershell">New-Item -ItemType Directory -Force -Path "C:\HomeGuard\logs"
-New-Item -ItemType Directory -Force -Path "C:\HomeGuard\footage"
-</code></pre>
-<hr>
-<h3><strong>6. Configure SMB Share (Optional)</strong></h3>
-<p>To share camera footage to local clients securely within LAN:</p>
-<pre><code class="language-powershell">New-SmbShare -Name "Footage" -Path "C:\HomeGuard\footage" -FullAccess "Administrators"
-</code></pre>
-<p>Verify access from a LAN host:</p>
-<pre><code class="language-bash">\\192.168.10.10\Footage
-</code></pre>
-<hr>
-<h3><strong>7. Install Supporting Packages</strong></h3>
-<pre><code class="language-powershell">winget install --id=Python.Python.3.11 -e
-pip install flask opencv-python numpy
-</code></pre>
-<p><em>(Python will later host the local API for camera feed handling.)</em></p>
-<hr>
-<h3><strong>8. System Harden and Back Up</strong></h3>
-<pre><code class="language-powershell">Set-ExecutionPolicy RemoteSigned -Force
-reg add "HKLM\SOFTWARE\Policies\Microsoft\Windows Defender" /v DisableAntiSpyware /t REG_DWORD /d 0 /f
-sfc /scannow
-</code></pre>
-<p>Create a system restore point via Control Panel or:</p>
-<pre><code class="language-powershell">Checkpoint-Computer -Description "Pre-HomeGuard Setup"
-</code></pre>
-<hr>
-<h3><strong>9. Verification</strong></h3>
-<p>Take screenshots of:</p>
-<ul>
-<li>
-<p>Static IP settings</p>
-</li>
-<li>
-<p>PowerShell outputs</p>
-</li>
-<li>
-<p>Tailscale connection from Windows side</p>
-</li>
-<li>
-<p>Directory structure</p>
-</li>
-</ul>
-<hr>
-<h2><strong>Part 3 – Camera Integration</strong></h2>
-<hr>
-<h3><strong>Overview</strong></h3>
-<p>At this stage, the physical doorbell camera and sensor are connected to the network, validated for connectivity, and linked to the HomeGuard+ server for event capture and analysis.<br>
-Only the server should access the camera via firewall rules.</p>
-<hr>
-<h3><strong>1. Connect Camera to Network</strong></h3>
-<p>Assign the camera a static IP in the <code inline="">192.168.20.0/24</code> range:</p>
-<pre><code class="language-bash"># Camera web UI (example)
-IP: 192.168.20.2
-Subnet: 255.255.255.0
-Gateway: 192.168.20.1
-DNS: 192.168.20.1
-</code></pre>
-<hr>
-<h3><strong>2. Verify Connectivity from Server</strong></h3>
-<pre><code class="language-powershell">Test-Connection 192.168.20.2 -Count 4
-</code></pre>
-<hr>
-<h3><strong>3. Local Web Access Verification</strong></h3>
-<p>From the server’s browser:</p>
-<pre><code>http://192.168.20.2
-</code></pre>
-<p>Ensure the camera dashboard loads.</p>
-<hr>
-<h3><strong>4. Create Connection Script on Server</strong></h3>
-<p><code inline="">C:\HomeGuard\camera_connect.ps1</code></p>
-<pre><code class="language-powershell">$cameraIP = "192.168.20.2"
-$test = Test-Connection -ComputerName $cameraIP -Count 1 -Quiet
-if ($test) {
-    Write-Host "Camera reachable at $cameraIP"
-} else {
-    Write-Host "Camera not reachable!"
-}
-</code></pre>
-<p>Run:</p>
-<pre><code class="language-powershell">.\camera_connect.ps1
-</code></pre>
-<hr>
-<h3><strong>5. Integrate with Python Feed Handler</strong></h3>
-<p><code inline="">C:\HomeGuard\feed_server.py</code></p>
-<pre><code class="language-python">import cv2
-from flask import Flask, Response
+📸 Screenshot: `Settings → System → About` showing Windows edition and system type.
 
-app = Flask(__name__)
+---
 
-def gen_frames():
-    cam = cv2.VideoCapture("rtsp://192.168.20.2:554/stream")
-    while True:
-        success, frame = cam.read()
-        if not success:
-            break
-        else:
-            ret, buffer = cv2.imencode('.jpg', frame)
-            frame = buffer.tobytes()
-            yield (b'--frame\r\n'
-                   b'Content-Type: image/jpeg\r\n\r\n' + frame + b'\r\n')
+## Step 2 – Configure Static IP on Server
 
-@app.route('/video_feed')
-def video_feed():
-    return Response(gen_frames(),
-                    mimetype='multipart/x-mixed-replace; boundary=frame')
+1. Open **PowerShell as Administrator**:
 
-if __name__ == "__main__":
-    app.run(host="0.0.0.0", port=8080)
-</code></pre>
-<p>Run:</p>
-<pre><code class="language-powershell">python C:\HomeGuard\feed_server.py
-</code></pre>
-<hr>
-<h3><strong>6. Verify Feed</strong></h3>
-<p>Access from local client:</p>
-<pre><code>http://192.168.30.10:8080/video_feed
-</code></pre>
-<p>You should see the live doorbell feed streaming directly through the local server.</p>
-<hr>
-<h3><strong>7. Security Checks</strong></h3>
-<ul>
-<li>
-<p>Only MGMT and LAN zones should access port 8080.</p>
-</li>
-<li>
-<p>CAMERA zone cannot initiate connections outbound.</p>
-</li>
-<li>
-<p>Apply new firewall rules if necessary:</p>
-</li>
-</ul>
-<pre><code class="language-bash">uci add firewall rule
-uci set firewall.@rule[-1].src='lan'
-uci set firewall.@rule[-1].dest='mgmt'
-uci set firewall.@rule[-1].dest_port='8080'
-uci set firewall.@rule[-1].proto='tcp'
-uci set firewall.@rule[-1].target='ACCEPT'
-uci commit firewall
-/etc/init.d/firewall restart
-</code></pre>
-<hr>
-<h3><strong>8. Verification</strong></h3>
-<p>Take screenshots of:</p>
-<ul>
-<li>
-<p>Camera web UI</p>
-</li>
-<li>
-<p>Ping result</p>
-</li>
-<li>
-<p>Python feed stream</p>
-</li>
-</ul>
-<hr>
-<h2><strong>Part 4 – Local Processing &amp; Event Storage</strong></h2>
-<hr>
-<h3><strong>Overview</strong></h3>
-<p>In this stage, HomeGuard+ is expanded to handle automated event storage, timestamped motion detection, and data retention policy enforcement on the Windows server.</p>
-<hr>
-<h3><strong>1. Create Python Service for Motion Detection</strong></h3>
-<p><code inline="">C:\HomeGuard\motion_detect.py</code></p>
-<pre><code class="language-python">import cv2
-import datetime
-import os
+   * Start Menu → type `powershell` → right-click **Windows PowerShell** → **Run as administrator**.
+2. Set the IPv4 address, gateway, and mask:
 
-camera = cv2.VideoCapture("rtsp://192.168.20.2:554/stream")
-fgbg = cv2.createBackgroundSubtractorMOG2()
-output_dir = r"C:\HomeGuard\footage"
+   ```powershell
+   New-NetIPAddress -InterfaceAlias "Ethernet" -IPAddress 192.168.30.10 -PrefixLength 24 -DefaultGateway 192.168.30.1
+   ```
+3. Set the DNS server to the router:
 
-while True:
-    ret, frame = camera.read()
-    if not ret:
-        break
-    fgmask = fgbg.apply(frame)
-    count = cv2.countNonZero(fgmask)
-    if count &gt; 5000:
-        timestamp = datetime.datetime.now().strftime("%Y%m%d_%H%M%S")
-        filename = os.path.join(output_dir, f"motion_{timestamp}.jpg")
-        cv2.imwrite(filename, frame)
-</code></pre>
-<hr>
-<h3><strong>2. Schedule as a Windows Task</strong></h3>
-<pre><code class="language-powershell">$Action = New-ScheduledTaskAction -Execute "python.exe" -Argument "C:\HomeGuard\motion_detect.py"
+   ```powershell
+   Set-DnsClientServerAddress -InterfaceAlias "Ethernet" -ServerAddresses 192.168.30.1
+   ```
+4. Verify the configuration:
+
+   ```powershell
+   Get-NetIPAddress
+   ```
+
+✅ Expected: An entry for `Ethernet` showing `192.168.30.10/24` with gateway `192.168.30.1`.
+
+📸 Screenshot:
+
+* Control Panel → Network and Internet → Network and Sharing Center → **Change adapter settings** → `Ethernet` → **Properties → IPv4** showing static config,
+* or `Get-NetIPAddress` output.
+
+---
+
+## Step 3 – Enable Remote Management & Required Firewall Rules
+
+1. Enable PowerShell remoting:
+
+   ```powershell
+   Enable-PSRemoting -Force
+   ```
+2. Enable Windows Remote Management firewall group:
+
+   ```powershell
+   Set-NetFirewallRule -DisplayGroup "Windows Remote Management" -Enabled True
+   ```
+3. Enable File and Printer Sharing (for SMB share later):
+
+   ```powershell
+   Set-NetFirewallRule -DisplayGroup "File and Printer Sharing" -Enabled True
+   ```
+
+✅ Expected: No errors returned; commands complete silently.
+
+📸 Screenshot: Windows Defender Firewall → **Allow an app or feature through Windows Defender Firewall** showing **Windows Remote Management** and **File and Printer Sharing** allowed.
+
+---
+
+## Step 4 – Install Tailscale on Windows
+
+1. In an elevated PowerShell window, install Tailscale:
+
+   ```powershell
+   msiexec /i https://pkgs.tailscale.com/stable/tailscale-setup-latest.msi /qn
+   ```
+2. After installation, bring up Tailscale with your auth key:
+
+   ```powershell
+   tailscale up --authkey <AUTH_KEY> --hostname HomeGuard-Server
+   ```
+
+   * Replace `<AUTH_KEY>` with your actual reusable or ephemeral auth key from the Tailscale admin console.
+3. Verify Tailscale status:
+
+   ```powershell
+   tailscale status
+   ```
+
+✅ Expected: `tailscale status` lists this node as `HomeGuard-Server` and shows it as connected to your tailnet.
+
+📸 Screenshot:
+
+* Tailscale tray icon/menu showing “Connected”,
+* `tailscale status` output.
+
+---
+
+## Step 5 – Create Base Directories for Logs and Footage
+
+1. Create required directories on the C: drive:
+
+   ```powershell
+   New-Item -ItemType Directory -Force -Path "C:\HomeGuard\logs"
+   New-Item -ItemType Directory -Force -Path "C:\HomeGuard\footage"
+   ```
+2. Verify:
+
+   ```powershell
+   Get-ChildItem "C:\HomeGuard"
+   ```
+
+✅ Expected: `logs` and `footage` folders exist under `C:\HomeGuard`.
+
+📸 Screenshot: File Explorer showing `C:\HomeGuard\logs` and `C:\HomeGuard\footage`.
+
+---
+
+## Step 6 – Configure SMB Share for Footage (Optional)
+
+1. Share the `footage` directory via SMB for local LAN viewing:
+
+   ```powershell
+   New-SmbShare -Name "Footage" -Path "C:\HomeGuard\footage" -FullAccess "Administrators"
+   ```
+2. From another LAN host (trusted client), open File Explorer and test:
+
+   ```text
+   \\192.168.30.10\Footage
+   ```
+
+   > If you prefer a different IP for your server on LAN, adjust the UNC path accordingly.
+
+✅ Expected: You can open the `Footage` share and see (currently empty) directory contents.
+
+📸 Screenshot: File Explorer from another machine showing `\\192.168.30.10\Footage`.
+
+---
+
+## Step 7 – Install Python and Required Packages
+
+1. Install **Python 3.11** using `winget`:
+
+   ```powershell
+   winget install --id=Python.Python.3.11 -e
+   ```
+2. Close and reopen PowerShell so `python`/`pip` are in PATH.
+3. Verify Python installation:
+
+   ```powershell
+   python --version
+   pip --version
+   ```
+4. Install required Python packages:
+
+   ```powershell
+   pip install flask opencv-python numpy
+   ```
+
+✅ Expected:
+
+* `python --version` reports 3.11.x
+* `pip install` completes without error.
+
+📸 Screenshot: PowerShell window showing successful Python version and package installation.
+
+---
+
+## Step 8 – Basic Hardening and Restore Point
+
+1. Set PowerShell execution policy to allow local scripts:
+
+   ```powershell
+   Set-ExecutionPolicy RemoteSigned -Force
+   ```
+2. Ensure Windows Defender is enabled (this command enforces policy, does not disable it):
+
+   ```powershell
+   reg add "HKLM\SOFTWARE\Policies\Microsoft\Windows Defender" /v DisableAntiSpyware /t REG_DWORD /d 0 /f
+   ```
+3. Run a system file integrity check:
+
+   ```powershell
+   sfc /scannow
+   ```
+
+   > This may take several minutes.
+4. Create a restore point:
+
+   ```powershell
+   Checkpoint-Computer -Description "Pre-HomeGuard Setup"
+   ```
+
+✅ Expected:
+
+* `sfc /scannow` completes with either “Windows Resource Protection did not find any integrity violations” or issues that are fixed.
+* `Checkpoint-Computer` finishes successfully.
+
+📸 Screenshot:
+
+* `sfc /scannow` completion,
+* System Protection → System Restore → showing “Pre-HomeGuard Setup” restore point.
+
+---
+
+## Step 9 – Part 1 Verification Checklist
+
+Confirm the following before moving on:
+
+* [ ] Server has static IP `192.168.30.10` with gateway `192.168.30.1`.
+* [ ] Tailscale is installed and `tailscale status` shows **HomeGuard-Server** connected.
+* [ ] `C:\HomeGuard\logs` and `C:\HomeGuard\footage` exist.
+* [ ] Optional SMB share `\\192.168.30.10\Footage` is accessible from a trusted LAN host.
+* [ ] Python 3.11 and modules (`flask`, `opencv-python`, `numpy`) are installed.
+* [ ] Restore point `Pre-HomeGuard Setup` exists.
+
+📸 Required screenshots (for build doc evidence):
+
+* Static IP configuration (GUI or `Get-NetIPAddress`).
+* Tailscale `status` output.
+* `C:\HomeGuard` directory view.
+* Optional: `\\192.168.30.10\Footage` from another host.
+
+---
+
+# Part 3 – Camera Integration
+
+> Goal: Connect the physical doorbell/IP camera to the CAMERA network, verify connectivity from the HomeGuard server, and expose a basic video feed service.
+
+---
+
+## Step 1 – Connect Camera to the CAMERA Network
+
+1. Physically connect the camera to the **CAMERA VLAN / port** (per your switch/router config).
+2. From a client on the same CAMERA network, browse to the camera’s default IP (check vendor docs; often something like `192.168.0.XXX`).
+3. Log into the camera web UI with the default credentials (change password if prompted).
+4. In the camera’s web UI, configure a static IP in the CAMERA subnet (example):
+
+   * Navigate to: **Network** → **Basic / IPv4** (exact path depends on vendor).
+   * Set:
+
+     * IP address: `192.168.20.2`
+     * Subnet mask: `255.255.255.0`
+     * Gateway: `192.168.20.1`
+     * DNS server: `192.168.20.1`
+   * Save/apply settings and wait for the camera to reboot, if required.
+
+✅ Expected: The camera now answers on `http://192.168.20.2`.
+
+📸 Screenshot: Camera network settings page showing static IP `192.168.20.2`.
+
+---
+
+## Step 2 – Verify Connectivity from HomeGuard Server
+
+1. From the HomeGuard server (PowerShell, as normal user or admin), run:
+
+   ```powershell
+   Test-Connection 192.168.20.2 -Count 4
+   ```
+2. Confirm 4 successful replies.
+
+✅ Expected: `PingSucceeded` is `True` four times.
+
+📸 Screenshot: `Test-Connection` output.
+
+---
+
+## Step 3 – Verify Camera Web UI from Server
+
+1. On the HomeGuard server, open a web browser (Edge/Chrome).
+2. In the address bar, enter:
+
+   ```text
+   http://192.168.20.2
+   ```
+3. Log in if prompted and verify live preview / status page loads.
+
+✅ Expected: Camera dashboard loads without errors.
+
+📸 Screenshot: Camera web UI (main status/preview page).
+
+---
+
+## Step 4 – Create Camera Connectivity Test Script
+
+1. On the HomeGuard server, create a PowerShell script file:
+
+   * Open **Notepad**.
+   * Paste the following:
+
+     ```powershell
+     $cameraIP = "192.168.20.2"
+     $test = Test-Connection -ComputerName $cameraIP -Count 1 -Quiet
+     if ($test) {
+         Write-Host "Camera reachable at $cameraIP"
+     } else {
+         Write-Host "Camera not reachable!"
+     }
+     ```
+   * Save as:
+
+     ```text
+     C:\HomeGuard\camera_connect.ps1
+     ```
+2. Run the script:
+
+   ```powershell
+   cd C:\HomeGuard
+   .\camera_connect.ps1
+   ```
+
+✅ Expected: Output: `Camera reachable at 192.168.20.2`.
+
+📸 Screenshot: PowerShell window showing script output.
+
+---
+
+## Step 5 – Create Python Feed Handler (RTSP → HTTP)
+
+1. On the HomeGuard server, create a new Python script:
+
+   * Open **Notepad** or your editor of choice.
+   * Save file as:
+
+     ```text
+     C:\HomeGuard\feed_server.py
+     ```
+
+2. Paste the following content (adjust RTSP URL if your camera uses a different path or credentials):
+
+   ```python
+   import cv2
+   from flask import Flask, Response
+
+   app = Flask(__name__)
+
+   def gen_frames():
+       # Adjust RTSP URL if needed (e.g., add username:password@)
+       cam = cv2.VideoCapture("rtsp://192.168.20.2:554/stream")
+       while True:
+           success, frame = cam.read()
+           if not success:
+               break
+           else:
+               ret, buffer = cv2.imencode('.jpg', frame)
+               frame = buffer.tobytes()
+               yield (b'--frame\r\n'
+                      b'Content-Type: image/jpeg\r\n\r\n' + frame + b'\r\n')
+
+   @app.route('/video_feed')
+   def video_feed():
+       return Response(gen_frames(),
+                       mimetype='multipart/x-mixed-replace; boundary=frame')
+
+   if __name__ == "__main__":
+       app.run(host="0.0.0.0", port=8080)
+   ```
+
+3. In PowerShell, run the feed server:
+
+   ```powershell
+   cd C:\HomeGuard
+   python .\feed_server.py
+   ```
+
+✅ Expected: Flask starts and listens on `0.0.0.0:8080` with log lines like `Running on http://0.0.0.0:8080/`.
+
+📸 Screenshot: PowerShell showing Flask server startup.
+
+---
+
+## Step 6 – Verify Feed from Local Client
+
+1. From the HomeGuard server itself, open a web browser and go to:
+
+   ```text
+   http://127.0.0.1:8080/video_feed
+   ```
+2. From a trusted MGMT or LAN client (depending on your firewall rules), browse to:
+
+   ```text
+   http://192.168.30.10:8080/video_feed
+   ```
+3. Confirm you see a live video feed in the browser.
+
+✅ Expected: MJPEG stream of the doorbell camera appears and updates in real time.
+
+📸 Screenshot: Browser showing the `/video_feed` stream.
+
+---
+
+## Step 7 – Open Firewall Path (LAN/MGMT → Feed Server)
+
+> This step assumes you already have OpenWRT firewall zones defined. If not, you will later insert router configuration here.
+
+1. SSH into the OpenWRT router from a management machine:
+
+   ```bash
+   ssh root@192.168.30.1
+   ```
+2. Add a firewall rule to allow LAN to access the feed server port on the MGMT zone:
+
+   ```bash
+   uci add firewall rule
+   uci set firewall.@rule[-1].name='allow_lan_to_mgmt_8080'
+   uci set firewall.@rule[-1].src='lan'
+   uci set firewall.@rule[-1].dest='mgmt'
+   uci set firewall.@rule[-1].dest_port='8080'
+   uci set firewall.@rule[-1].proto='tcp'
+   uci set firewall.@rule[-1].target='ACCEPT'
+   uci commit firewall
+   /etc/init.d/firewall restart
+   ```
+
+✅ Expected: Devices on the LAN zone can reach `http://192.168.30.10:8080/video_feed`.
+
+📸 Screenshot:
+
+* OpenWRT LuCI → Network → Firewall → Rules showing `allow_lan_to_mgmt_8080`,
+* LAN browser accessing the video feed.
+
+---
+
+## Step 8 – Part 3 Verification Checklist
+
+* [ ] `Test-Connection 192.168.20.2` succeeds from HomeGuard server.
+* [ ] Camera web UI reachable at `http://192.168.20.2`.
+* [ ] `camera_connect.ps1` outputs “Camera reachable…”.
+* [ ] `feed_server.py` runs without error and serves `/video_feed`.
+* [ ] Browser from server and LAN/MGMT client shows live feed.
+* [ ] OpenWRT firewall rule exists to allow LAN → MGMT on TCP 8080.
+
+📸 Required screenshots:
+
+* Camera network configuration (static IP).
+* `Test-Connection` output.
+* Camera web UI.
+* Flask feed in browser (local + remote).
+* Firewall rule in OpenWRT.
+
+---
+
+# Part 4 – Local Processing & Event Storage
+
+> Goal: Continuously monitor the camera stream, detect motion, save frames on motion, schedule this to run at startup, and manage stored footage.
+
+---
+
+## Step 1 – Create Motion Detection Script
+
+1. On the HomeGuard server, create:
+
+   ```text
+   C:\HomeGuard\motion_detect.py
+   ```
+
+2. Paste the following:
+
+   ```python
+   import cv2
+   import datetime
+   import os
+
+   camera = cv2.VideoCapture("rtsp://192.168.20.2:554/stream")
+   fgbg = cv2.createBackgroundSubtractorMOG2()
+   output_dir = r"C:\HomeGuard\footage"
+
+   while True:
+       ret, frame = camera.read()
+       if not ret:
+           break
+       fgmask = fgbg.apply(frame)
+       count = cv2.countNonZero(fgmask)
+       if count > 5000:
+           timestamp = datetime.datetime.now().strftime("%Y%m%d_%H%M%S")
+           filename = os.path.join(output_dir, f"motion_{timestamp}.jpg")
+           cv2.imwrite(filename, frame)
+   ```
+
+3. Test run manually:
+
+   ```powershell
+   cd C:\HomeGuard
+   python .\motion_detect.py
+   ```
+
+4. Move in front of the camera to generate motion for ~10–20 seconds, then stop the script (Ctrl + C).
+
+5. Check saved images:
+
+   ```powershell
+   Get-ChildItem "C:\HomeGuard\footage"
+   ```
+
+✅ Expected: `motion_YYYYMMDD_HHMMSS.jpg` files appear in `C:\HomeGuard\footage`.
+
+📸 Screenshot: File Explorer showing motion snapshots.
+
+---
+
+## Step 2 – Schedule Motion Detection at Startup (Task Scheduler)
+
+1. Open **Task Scheduler**:
+
+   * Start Menu → type `Task Scheduler` → open.
+2. In the right panel, click **Create Task…**.
+3. On the **General** tab:
+
+   * Name: `HomeGuardMotion`
+   * Select **Run whether user is logged on or not**
+   * Check **Run with highest privileges**
+4. On the **Triggers** tab:
+
+   * Click **New…**
+   * Begin the task: **At startup**
+   * Click **OK**
+5. On the **Actions** tab:
+
+   * Click **New…**
+   * Action: **Start a program**
+   * Program/script:
+
+     ```text
+     python.exe
+     ```
+   * Add arguments:
+
+     ```text
+     C:\HomeGuard\motion_detect.py
+     ```
+   * Start in (optional):
+
+     ```text
+     C:\HomeGuard
+     ```
+   * Click **OK**
+6. Click **OK** to create the task.
+7. When prompted, enter admin credentials.
+
+*(CLI equivalent for reference / automation):*
+
+```powershell
+$Action = New-ScheduledTaskAction -Execute "python.exe" -Argument "C:\HomeGuard\motion_detect.py"
 $Trigger = New-ScheduledTaskTrigger -AtStartup
 Register-ScheduledTask -Action $Action -Trigger $Trigger -TaskName "HomeGuardMotion" -Description "Start HomeGuard+ motion detector on boot"
-</code></pre>
-<hr>
-<h3><strong>3. Logging System</strong></h3>
-<pre><code class="language-powershell">$logPath = "C:\HomeGuard\logs\events.log"
-function Write-Event($Message) {
-    $Time = Get-Date -Format "yyyy-MM-dd HH:mm:ss"
-    Add-Content -Path $logPath -Value "$Time : $Message"
-}
-
-Write-Event "Motion detection initialized"
-</code></pre>
-<hr>
-<h3><strong>4. Data Retention</strong></h3>
-<p>Purge footage older than 30 days:</p>
-<pre><code class="language-powershell">Get-ChildItem "C:\HomeGuard\footage" | Where-Object { $_.LastWriteTime -lt (Get-Date).AddDays(-30) } | Remove-Item -Force
-</code></pre>
-<hr>
-<h3><strong>5. Remote Access Testing</strong></h3>
-<p>From external device via Tailscale:</p>
-<pre><code>http://homeguard-server.tailnet-name.ts.net:8080/video_feed
-</code></pre>
-<p>Confirm that the feed is encrypted and tunnelled.</p>
-<hr>
-<h3><strong>6. Verification</strong></h3>
-<p>Take screenshots of:</p>
-<ul>
-<li>
-<p>Windows Task Scheduler entry</p>
-</li>
-<li>
-<p>Log file entries</p>
-</li>
-<li>
-<p>Footage directory populated with motion events</p>
-</li>
-</ul>
-<hr>
-</body>
-</html>
-
----
-
-## **Part 5 – AI Detection & Notification System**
-
----
-
-### **Overview**
-
-In this stage, HomeGuard+ integrates lightweight **AI-based object recognition** to identify people or movement of interest.
-The detection logic runs locally using **OpenCV + pre-trained models (Haar cascades)** and pushes notifications to authorized devices through **Flask Webhooks or Tailscale relay endpoints**.
-
----
-
-### **1. Install Dependencies**
-
-```powershell
-pip install opencv-python numpy imutils flask requests
 ```
 
----
+8. Test: **Right-click** the `HomeGuardMotion` task → **Run**.
 
-### **2. Create AI Detection Script**
+✅ Expected: Task runs, and new `motion_*.jpg` images appear when there is movement.
 
-`C:\HomeGuard\ai_detect.py`
-
-```python
-import cv2
-import datetime
-import os
-import requests
-
-camera = cv2.VideoCapture("rtsp://192.168.20.2:554/stream")
-face_cascade = cv2.CascadeClassifier(cv2.data.haarcascades + 'haarcascade_frontalface_default.xml')
-output_dir = r"C:\HomeGuard\footage"
-webhook_url = "http://192.168.30.10:5000/alert"
-
-while True:
-    ret, frame = camera.read()
-    if not ret:
-        break
-    gray = cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY)
-    faces = face_cascade.detectMultiScale(gray, 1.3, 5)
-
-    if len(faces) > 0:
-        timestamp = datetime.datetime.now().strftime("%Y%m%d_%H%M%S")
-        filename = os.path.join(output_dir, f"detected_{timestamp}.jpg")
-        cv2.imwrite(filename, frame)
-        requests.post(webhook_url, json={"event": "Face Detected", "time": timestamp, "file": filename})
-```
+📸 Screenshot: Task Scheduler showing `HomeGuardMotion` with Trigger “At startup” and Action “Start a program (python.exe…)”.
 
 ---
 
-### **3. Create Flask Webhook Receiver**
+## Step 3 – Configure Logging for Events
 
-`C:\HomeGuard\alert_server.py`
+1. On the HomeGuard server, decide log file path:
 
-```python
-from flask import Flask, request
-import logging
-import datetime
+   ```powershell
+   $logPath = "C:\HomeGuard\logs\events.log"
+   ```
 
-app = Flask(__name__)
-logging.basicConfig(filename=r"C:\HomeGuard\logs\alerts.log", level=logging.INFO)
+2. Add a simple logging function to a PowerShell script (for use by other automation or manual checks). For example, create:
 
-@app.route('/alert', methods=['POST'])
-def alert():
-    data = request.json
-    timestamp = datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S")
-    event = data.get("event")
-    file = data.get("file")
-    log_entry = f"{timestamp} - {event} - {file}"
-    logging.info(log_entry)
-    print(f"ALERT RECEIVED: {log_entry}")
-    return "ACK", 200
+   ```text
+   C:\HomeGuard\log_event.ps1
+   ```
 
-if __name__ == "__main__":
-    app.run(host="0.0.0.0", port=5000)
-```
+   with:
 
----
+   ```powershell
+   param(
+       [Parameter(Mandatory=$true)]
+       [string]$Message
+   )
 
-### **4. Test Locally**
+   $logPath = "C:\HomeGuard\logs\events.log"
+   $Time = Get-Date -Format "yyyy-MM-dd HH:mm:ss"
+   Add-Content -Path $logPath -Value "$Time : $Message"
+   ```
 
-Run both scripts:
+3. Test it:
 
-```powershell
-python C:\HomeGuard\alert_server.py
-python C:\HomeGuard\ai_detect.py
-```
+   ```powershell
+   cd C:\HomeGuard
+   .\log_event.ps1 -Message "Motion detection initialized"
+   Get-Content "C:\HomeGuard\logs\events.log" -Tail 5
+   ```
 
-Expected Output:
+✅ Expected: A line with timestamp and message appears in `events.log`.
 
-* `detected_*.jpg` files saved in `footage/`
-* Entries in `alerts.log`
-* Console message confirming detection
+📸 Screenshot: `events.log` contents with test entry.
 
 ---
 
-### **5. Notification Extension**
+## Step 4 – Data Retention Cleanup (30-Day Window)
 
-Add webhook integration with a Discord or email relay (optional):
+1. Create a cleanup script:
 
-```python
-requests.post(
-  "https://discord.com/api/webhooks/<webhook_id>/<token>",
-  json={"content": f"🚨 Motion Detected at {timestamp}! See {filename}"}
-)
-```
+   ```text
+   C:\HomeGuard\cleanup_footage.ps1
+   ```
 
----
+2. Paste:
 
-### **6. Firewall Adjustments**
+   ```powershell
+   Get-ChildItem "C:\HomeGuard\footage" |
+       Where-Object { $_.LastWriteTime -lt (Get-Date).AddDays(-30) } |
+       Remove-Item -Force
+   ```
 
-Allow internal Flask webhook port (5000) between server and AI detection script (localhost or MGMT zone).
+3. Test it manually:
 
-```bash
-uci add firewall rule
-uci set firewall.@rule[-1].src='mgmt'
-uci set firewall.@rule[-1].dest_port='5000'
-uci set firewall.@rule[-1].proto='tcp'
-uci set firewall.@rule[-1].target='ACCEPT'
-uci commit firewall
-/etc/init.d/firewall restart
-```
+   ```powershell
+   cd C:\HomeGuard
+   .\cleanup_footage.ps1
+   ```
 
----
+4. (Optional) Schedule this cleanup to run daily:
 
-### **7. Verification**
+   ```powershell
+   $Action = New-ScheduledTaskAction -Execute "powershell.exe" -Argument "-File C:\HomeGuard\cleanup_footage.ps1"
+   $Trigger = New-ScheduledTaskTrigger -Daily -At "02:30"
+   Register-ScheduledTask -Action $Action -Trigger $Trigger -TaskName "HomeGuardCleanup"
+   ```
 
-Take screenshots of:
+✅ Expected: Files older than 30 days are removed automatically on schedule.
 
-* Webhook server console output
-* Saved detection images
-* Alerts log file entries
+📸 Screenshot: Task Scheduler showing `HomeGuardCleanup` task.
 
 ---
 
-## **Part 6 – Web Dashboard Interface**
+## Step 5 – Remote Feed Access Test Over Tailscale
+
+1. From an **external device** that is part of the same Tailscale tailnet:
+
+   * Open a browser.
+   * Browse to:
+
+     ```text
+     http://<homeguard-tailscale-ip>:8080/video_feed
+     ```
+
+     or, if using MagicDNS:
+
+     ```text
+     http://homeguard-server.tailnet-name.ts.net:8080/video_feed
+     ```
+2. Confirm the live feed loads and appears responsive.
+
+✅ Expected: Encrypted tunnel via Tailscale provides a remote view of the camera feed.
+
+📸 Screenshot: Remote device browser showing the HomeGuard feed over Tailscale.
 
 ---
 
-### **Overview**
+## Step 6 – Part 4 Verification Checklist
 
-The web dashboard provides a unified view of logs, camera feeds, and alerts, accessible only through LAN or Tailscale-secured connections.
-This dashboard uses **Flask + Bootstrap** to present event summaries and live camera streams.
+* [ ] `motion_detect.py` runs and creates `motion_*.jpg` files when movement occurs.
+* [ ] `HomeGuardMotion` task exists and runs at startup.
+* [ ] `events.log` file exists and can be appended to via `log_event.ps1`.
+* [ ] `cleanup_footage.ps1` exists and (optionally) `HomeGuardCleanup` is scheduled.
+* [ ] Remote device via Tailscale can reach `http://...:8080/video_feed`.
 
----
+📸 Required screenshots:
 
-### **1. Install Flask Dashboard Packages**
-
-```powershell
-pip install flask flask_socketio jinja2
-```
-
----
-
-### **2. Directory Layout**
-
-```
-C:\HomeGuard\web\
-│
-├── static\
-│   └── styles.css
-├── templates\
-│   └── index.html
-└── app.py
-```
+* `C:\HomeGuard\footage` with motion snapshots.
+* Task Scheduler showing `HomeGuardMotion` (and `HomeGuardCleanup` if used).
+* `events.log` sample.
+* Remote Tailscale feed access.
 
 ---
 
-### **3. HTML Template**
+````markdown
+# Part 5 – AI Detection & Notification System
 
-`C:\HomeGuard\web\templates\index.html`
-
-```html
-<!DOCTYPE html>
-<html lang="en">
-<head>
-    <meta charset="UTF-8">
-    <title>HomeGuard+ Dashboard</title>
-    <link rel="stylesheet" href="{{ url_for('static', filename='styles.css') }}">
-</head>
-<body>
-    <h1>🏠 HomeGuard+ Dashboard</h1>
-    <div class="feed">
-        <h3>Live Feed</h3>
-        <img src="{{ url_for('video_feed') }}" width="640" height="480">
-    </div>
-
-    <div class="alerts">
-        <h3>Recent Alerts</h3>
-        <ul>
-            {% for alert in alerts %}
-                <li>{{ alert }}</li>
-            {% endfor %}
-        </ul>
-    </div>
-</body>
-</html>
-```
+> Goal: Add AI-based face/motion detection on the server and send alerts to a local webhook (and optionally Discord/email).
 
 ---
 
-### **4. Backend Server**
+## Step 1 – Install Additional Python Dependencies
 
-`C:\HomeGuard\web\app.py`
+> If you already installed `flask`, `opencv-python`, and `numpy` in Part 1, you only need the extra packages here.
 
-```python
-from flask import Flask, render_template, Response
-import cv2
-import os
+1. Open **PowerShell** on the HomeGuard server.
+2. Run:
+   ```powershell
+   pip install opencv-python numpy imutils flask requests
+````
 
-app = Flask(__name__)
-camera = cv2.VideoCapture("rtsp://192.168.20.2:554/stream")
+✅ Expected: All packages install successfully without error.
 
-def gen_frames():
-    while True:
-        success, frame = camera.read()
-        if not success:
-            break
-        else:
-            ret, buffer = cv2.imencode('.jpg', frame)
-            frame = buffer.tobytes()
-            yield (b'--frame\r\n'
-                   b'Content-Type: image/jpeg\r\n\r\n' + frame + b'\r\n')
-
-@app.route('/')
-def index():
-    with open(r"C:\HomeGuard\logs\alerts.log", "r") as f:
-        alerts = f.readlines()[-10:]
-    return render_template('index.html', alerts=alerts)
-
-@app.route('/video_feed')
-def video_feed():
-    return Response(gen_frames(), mimetype='multipart/x-mixed-replace; boundary=frame')
-
-if __name__ == "__main__":
-    app.run(host="0.0.0.0", port=8080)
-```
+📸 Screenshot: PowerShell output of the `pip install` command.
 
 ---
 
-### **5. Web Access**
+## Step 2 – Create the AI Detection Script
 
-Visit:
+1. Create a new file:
 
-```
-http://192.168.30.10:8080/
-```
+   ```text
+   C:\HomeGuard\ai_detect.py
+   ```
 
-Features:
+2. Paste the following:
 
-* Real-time video stream
-* Recent alerts pulled from log file
-* Minimalistic UI with Bootstrap styling
+   ```python
+   import cv2
+   import datetime
+   import os
+   import requests
 
----
+   camera = cv2.VideoCapture("rtsp://192.168.20.2:554/stream")
+   face_cascade = cv2.CascadeClassifier(cv2.data.haarcascades + 'haarcascade_frontalface_default.xml')
+   output_dir = r"C:\HomeGuard\footage"
+   webhook_url = "http://192.168.30.10:5000/alert"
 
-### **6. CSS Styling**
+   while True:
+       ret, frame = camera.read()
+       if not ret:
+           break
+       gray = cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY)
+       faces = face_cascade.detectMultiScale(gray, 1.3, 5)
 
-`C:\HomeGuard\web\static\styles.css`
+       if len(faces) > 0:
+           timestamp = datetime.datetime.now().strftime("%Y%m%d_%H%M%S")
+           filename = os.path.join(output_dir, f"detected_{timestamp}.jpg")
+           cv2.imwrite(filename, frame)
+           requests.post(webhook_url, json={"event": "Face Detected", "time": timestamp, "file": filename})
+   ```
 
-```css
-body {
-    background-color: #101010;
-    color: #e0e0e0;
-    font-family: Consolas, monospace;
-    padding: 20px;
-}
-h1, h3 {
-    color: #00ffc8;
-}
-.feed, .alerts {
-    margin-top: 30px;
-    border: 2px solid #00ffc8;
-    padding: 15px;
-    border-radius: 12px;
-}
-ul {
-    list-style-type: none;
-    padding: 0;
-}
-```
+3. Save the file.
 
 ---
 
-### **7. Service Integration**
+## Step 3 – Create the Local Alert Webhook Server
 
-Run the dashboard persistently using **NSSM** or a scheduled PowerShell job.
+1. Create a new file:
 
-```powershell
-nssm install HomeGuardWeb "python.exe" "C:\HomeGuard\web\app.py"
-nssm start HomeGuardWeb
-```
+   ```text
+   C:\HomeGuard\alert_server.py
+   ```
 
----
+2. Paste:
 
-### **8. Verification**
+   ```python
+   from flask import Flask, request
+   import logging
+   import datetime
 
-Take screenshots of:
+   app = Flask(__name__)
+   logging.basicConfig(filename=r"C:\HomeGuard\logs\alerts.log", level=logging.INFO)
 
-* Live Dashboard UI
-* Alerts list populated
-* Service running via NSSM
+   @app.route('/alert', methods=['POST'])
+   def alert():
+       data = request.json
+       timestamp = datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+       event = data.get("event")
+       file = data.get("file")
+       log_entry = f"{timestamp} - {event} - {file}"
+       logging.info(log_entry)
+       print(f"ALERT RECEIVED: {log_entry}")
+       return "ACK", 200
 
----
+   if __name__ == "__main__":
+       app.run(host="0.0.0.0", port=5000)
+   ```
 
-## **Part 7 – System Backup & Monitoring**
-
----
-
-### **Overview**
-
-This phase focuses on **automated data backups**, **system integrity monitoring**, and **resource tracking** to maintain operational reliability.
-
----
-
-### **1. Backup Script**
-
-`C:\HomeGuard\backup.ps1`
-
-```powershell
-$source = "C:\HomeGuard"
-$destination = "D:\Backups\HomeGuard_$(Get-Date -Format yyyyMMdd)"
-Copy-Item $source -Destination $destination -Recurse -Force
-Write-Host "Backup completed: $destination"
-```
+3. Save the file.
 
 ---
 
-### **2. Automate Backup Task**
+## Step 4 – Test AI Detection + Alert Flow Locally
 
-```powershell
-$Action = New-ScheduledTaskAction -Execute "powershell.exe" -Argument "-File C:\HomeGuard\backup.ps1"
-$Trigger = New-ScheduledTaskTrigger -Daily -At "03:00AM"
-Register-ScheduledTask -Action $Action -Trigger $Trigger -TaskName "HomeGuardBackup"
-```
+1. In **PowerShell**, start the alert server:
 
----
+   ```powershell
+   cd C:\HomeGuard
+   python .\alert_server.py
+   ```
 
-### **3. Health Monitor**
+2. Open another **PowerShell** window on the same server.
 
-Install **Glances** for live resource tracking:
+3. Start the AI detection script:
 
-```powershell
-pip install glances
-glances
-```
+   ```powershell
+   cd C:\HomeGuard
+   python .\ai_detect.py
+   ```
 
-Or generate periodic reports:
+4. Move your face or body in front of the camera for several seconds.
 
-```powershell
-Get-Process | Sort-Object CPU -Descending | Select-Object -First 10 | Out-File "C:\HomeGuard\logs\system_usage.txt"
-```
+5. Stop both scripts with `Ctrl + C`.
 
----
+6. Check the footage directory:
 
-### **4. Integrity Check**
+   ```powershell
+   Get-ChildItem "C:\HomeGuard\footage" | Where-Object { $_.Name -like "detected_*.jpg" }
+   ```
 
-Add hash verification to detect tampering:
+7. Check the alerts log:
 
-```powershell
-Get-FileHash "C:\HomeGuard\motion_detect.py" | Out-File "C:\HomeGuard\logs\hashes.txt"
-```
+   ```powershell
+   Get-Content "C:\HomeGuard\logs\alerts.log" -Tail 10
+   ```
 
----
+✅ Expected:
 
-### **5. Remote Log Sync (Optional)**
+* `detected_*.jpg` images are created.
+* `alerts.log` contains entries like `YYYY-MM-DD HH:MM:SS - Face Detected - C:\HomeGuard\footage\detected_*.jpg`.
+* `alert_server.py` console shows `ALERT RECEIVED: ...`.
 
-```powershell
-robocopy "C:\HomeGuard\logs" "\\192.168.30.15\HomeGuardLogs" /MIR
-```
+📸 Screenshots:
 
----
-
-### **6. Verification**
-
-Take screenshots of:
-
-* Task Scheduler entries
-* Backup directory created
-* Hash comparison logs
+* PowerShell running `alert_server.py` with “ALERT RECEIVED” lines.
+* `C:\HomeGuard\footage` showing `detected_*.jpg` files.
+* `alerts.log` content.
 
 ---
 
-## **Part 8 – Testing & Validation**
+## Step 5 – Optional Notification Extension (Discord Webhook)
+
+1. Obtain a Discord webhook URL from your Discord server (Server Settings → Integrations → Webhooks).
+
+2. Modify `ai_detect.py` to include this block inside the `if len(faces) > 0:` section, after `requests.post(webhook_url, ...)`:
+
+   ```python
+           # Optional: Discord notification
+           discord_webhook = "https://discord.com/api/webhooks/<webhook_id>/<token>"
+           try:
+               requests.post(
+                   discord_webhook,
+                   json={"content": f"🚨 Face Detected at {timestamp}! See {filename}"}
+               )
+           except Exception as e:
+               print(f"Failed to send Discord alert: {e}")
+   ```
+
+3. Replace `<webhook_id>/<token>` with your actual Discord webhook details.
+
+4. Restart `ai_detect.py` and test again.
+
+✅ Expected: In addition to local `alerts.log`, you receive a Discord message in the configured channel.
+
+📸 Screenshot: Discord channel showing the alert.
 
 ---
 
-### **Overview**
+## Step 6 – Router Firewall Rule for Webhook Port (If Needed)
 
-This phase validates all implemented HomeGuard+ functionalities before full deployment.
-Each subsystem (camera, server, AI detection, and dashboard) must pass isolated and integrated tests.
+> Only needed if another host (not the AI script’s host) sends alerts into `alert_server.py` on TCP/5000 across firewall zones.
 
----
+1. SSH into the OpenWRT router:
 
-### **1. Network Validation**
+   ```bash
+   ssh root@192.168.30.1
+   ```
+2. Add firewall rule (example: MGMT → MGMT or a different zone to MGMT port 5000):
 
-```bash
-ping 192.168.10.1        # LAN gateway
-ping 192.168.20.1        # CAMERA gateway
-ping 192.168.30.10       # Server
-tailscale status          # External VPN tunnel check
-```
+   ```bash
+   uci add firewall rule
+   uci set firewall.@rule[-1].name='allow_mgmt_5000'
+   uci set firewall.@rule[-1].src='mgmt'
+   uci set firewall.@rule[-1].dest_port='5000'
+   uci set firewall.@rule[-1].proto='tcp'
+   uci set firewall.@rule[-1].target='ACCEPT'
+   uci commit firewall
+   /etc/init.d/firewall restart
+   ```
 
----
+✅ Expected: Hosts in the specified zone can reach `http://192.168.30.10:5000/alert`.
 
-### **2. Camera Feed Test**
-
-```bash
-curl http://192.168.30.10:8080/video_feed --output test_stream.jpg
-```
-
-Confirm that an image snapshot downloads successfully.
-
----
-
-### **3. AI Event Detection**
-
-Wave a hand in front of the camera to trigger detection.
-Confirm:
-
-* `detected_*.jpg` generated
-* `alerts.log` updated
-* Notification webhook triggered
+📸 Screenshot: LuCI Firewall rules showing `allow_mgmt_5000`.
 
 ---
 
-### **4. Web Dashboard Check**
+## Step 7 – Part 5 Verification Checklist
 
-Access the dashboard through:
+* [ ] `ai_detect.py` captures `detected_*.jpg` files when faces are present.
+* [ ] `alert_server.py` logs entries into `C:\HomeGuard\logs\alerts.log`.
+* [ ] Optional Discord integration sends alerts to configured channel.
+* [ ] Firewall rules allow required intra-zone access to port 5000 (if applicable).
 
-```
-http://homeguard-server.tailnet-name.ts.net/
-```
+📸 Required screenshots:
 
-Confirm:
-
-* Live feed visible
-* Alerts populated in list
-* Responsiveness under load
-
----
-
-### **5. Security Verification**
-
-Validate that:
-
-* CAMERA zone cannot access LAN or MGMT
-* Only authorized Tailscale devices reach the dashboard
-* All ports except 5000/8080 (internal) are blocked
-
-Use `nmap` from a client system:
-
-```bash
-nmap -sS 192.168.30.10
-```
-
-Expected open ports:
-
-```
-5000/tcp open  http
-8080/tcp open  http-alt
-```
+* `alerts.log` entries.
+* AI detection images.
+* (If used) Discord notification.
 
 ---
 
-### **6. Log Review**
+# Part 6 – Web Dashboard Interface
 
-Confirm motion and AI detections are recorded properly:
-
-```powershell
-Get-Content "C:\HomeGuard\logs\alerts.log" -Tail 10
-Get-Content "C:\HomeGuard\logs\events.log" -Tail 10
-```
+> Goal: Provide a browser-accessible dashboard showing the live feed and recent alerts, running on the HomeGuard server.
 
 ---
 
-### **7. Performance Benchmark**
+## Step 1 – Confirm Required Packages
 
-Monitor CPU, memory, and network load while streaming and detecting:
+> You should already have `flask` and `jinja2` if you followed earlier steps, but verify here.
 
-```powershell
-Get-Counter '\Processor(_Total)\% Processor Time'
-Get-Counter '\Memory\Available MBytes'
-```
+1. In **PowerShell**:
+
+   ```powershell
+   pip install flask flask_socketio jinja2
+   ```
+
+✅ Expected: Packages install successfully; if already installed, `Requirement already satisfied` appears.
 
 ---
 
-### **8. Final System Snapshot**
+## Step 2 – Create Web Directory Structure
 
-Create a VM snapshot or full disk image backup of the configured HomeGuard+ environment for rollback and replication.
+1. Create the folder structure:
 
-```powershell
-wbadmin start backup -backupTarget:D: -include:C: -quiet
-```
-<html>
-<body>
-<!--StartFragment--><html><head></head><body><hr>
-<h2><strong>Part 9 – Documentation &amp; User Configuration</strong></h2>
-<hr>
-<h3><strong>Overview</strong></h3>
-<p>This stage finalizes the system by providing clear operational documentation, user configuration files, and reproducible deployment templates.<br>
-Every step should allow another operator to rebuild the HomeGuard+ system from scratch without reinterpreting intent.</p>
-<hr>
-<h3><strong>1. Directory Structure (Final Layout)</strong></h3>
-<pre><code class="language-plaintext">C:\HomeGuard\
-│
-├── footage\                 # Captured images and recordings
-├── logs\                    # System, alert, and event logs
-│   ├── alerts.log
-│   ├── events.log
-│   ├── hashes.txt
-│   └── system_usage.txt
-│
-├── web\                     # Web dashboard
-│   ├── templates\
-│   ├── static\
-│   └── app.py
-│
-├── ai_detect.py             # AI-based motion/face detection
-├── motion_detect.py         # Raw motion-based capture
-├── feed_server.py           # Video feed relay
-├── alert_server.py          # Webhook endpoint
-├── camera_connect.ps1       # Connectivity test script
-├── backup.ps1               # Backup automation
-└── config\                  # Optional future configuration files
-</code></pre>
-<hr>
-<h3><strong>2. Documentation Templates</strong></h3>
-<p><code inline="">C:\HomeGuard\docs\setup.md</code></p>
-<pre><code class="language-markdown"># HomeGuard+ Setup Documentation
+   ```powershell
+   New-Item -ItemType Directory -Force -Path "C:\HomeGuard\web"
+   New-Item -ItemType Directory -Force -Path "C:\HomeGuard\web\templates"
+   New-Item -ItemType Directory -Force -Path "C:\HomeGuard\web\static"
+   ```
+2. Verify:
 
-## Overview
-HomeGuard+ is a local-first, privacy-focused smart doorbell system designed for offline use with optional VPN-based external access via Tailscale.
+   ```powershell
+   Get-ChildItem "C:\HomeGuard\web" -Recurse
+   ```
 
-## Network Zones
-| Zone | Purpose | Subnet |
-|------|----------|--------|
-| LAN | Trusted clients | 192.168.10.0/24 |
-| CAMERA | IoT devices | 192.168.20.0/24 |
-| MGMT | Admin and storage | 192.168.30.0/24 |
+📸 Screenshot: File Explorer showing `C:\HomeGuard\web\templates` and `static`.
 
-## Required Software
-- OpenWRT Router (stable)
-- Python 3.11
-- Tailscale
-- Flask
-- OpenCV
-- Windows 10 Pro
-</code></pre>
-<hr>
-<h3><strong>3. Configuration Export</strong></h3>
-<p><strong>Router Configuration Export</strong></p>
-<pre><code class="language-bash">uci export &gt; /etc/config/homeguard_backup
-scp root@192.168.1.1:/etc/config/homeguard_backup C:\HomeGuard\config\
-</code></pre>
-<p><strong>Windows Configuration Backup</strong></p>
-<pre><code class="language-powershell">Export-ScheduledTask -TaskName "HomeGuardMotion" | Out-File "C:\HomeGuard\config\HomeGuardMotion.xml"
-Export-ScheduledTask -TaskName "HomeGuardBackup" | Out-File "C:\HomeGuard\config\HomeGuardBackup.xml"
-</code></pre>
-<hr>
-<h3><strong>4. Maintenance Guide</strong></h3>
-<p><code inline="">C:\HomeGuard\docs\maintenance.md</code></p>
-<pre><code class="language-markdown"># Maintenance Tasks
+---
 
-## Weekly Tasks
-- Review alert and event logs.
-- Verify camera connectivity.
-- Check for available Windows updates.
+## Step 3 – Create Dashboard HTML Template
 
-## Monthly Tasks
-- Validate hash signatures in `hashes.txt`.
-- Verify backup completion and file integrity.
-- Purge footage older than 30 days.
+1. Create:
 
-## Emergency Tasks
-- Use restore point "Pre-HomeGuard Setup" for rollback.
-- Check Tailscale connectivity before remote troubleshooting.
-</code></pre>
-<hr>
-<h3><strong>5. Operator Commands Summary</strong></h3>
+   ```text
+   C:\HomeGuard\web\templates\index.html
+   ```
 
+2. Paste:
+
+   ```html
+   <!DOCTYPE html>
+   <html lang="en">
+   <head>
+       <meta charset="UTF-8">
+       <title>HomeGuard+ Dashboard</title>
+       <link rel="stylesheet" href="{{ url_for('static', filename='styles.css') }}">
+   </head>
+   <body>
+       <h1>🏠 HomeGuard+ Dashboard</h1>
+       <div class="feed">
+           <h3>Live Feed</h3>
+           <img src="{{ url_for('video_feed') }}" width="640" height="480">
+       </div>
+
+       <div class="alerts">
+           <h3>Recent Alerts</h3>
+           <ul>
+               {% for alert in alerts %}
+                   <li>{{ alert }}</li>
+               {% endfor %}
+           </ul>
+       </div>
+   </body>
+   </html>
+   ```
+
+3. Save the file.
+
+---
+
+## Step 4 – Create Dashboard Stylesheet
+
+1. Create:
+
+   ```text
+   C:\HomeGuard\web\static\styles.css
+   ```
+
+2. Paste:
+
+   ```css
+   body {
+       background-color: #101010;
+       color: #e0e0e0;
+       font-family: Consolas, monospace;
+       padding: 20px;
+   }
+   h1, h3 {
+       color: #00ffc8;
+   }
+   .feed, .alerts {
+       margin-top: 30px;
+       border: 2px solid #00ffc8;
+       padding: 15px;
+       border-radius: 12px;
+   }
+   ul {
+       list-style-type: none;
+       padding: 0;
+   }
+   ```
+
+3. Save the file.
+
+---
+
+## Step 5 – Create Flask Dashboard Backend
+
+1. Create:
+
+   ```text
+   C:\HomeGuard\web\app.py
+   ```
+
+2. Paste:
+
+   ```python
+   from flask import Flask, render_template, Response
+   import cv2
+   import os
+
+   app = Flask(__name__)
+   camera = cv2.VideoCapture("rtsp://192.168.20.2:554/stream")
+
+   def gen_frames():
+       while True:
+           success, frame = camera.read()
+           if not success:
+               break
+           else:
+               ret, buffer = cv2.imencode('.jpg', frame)
+               frame = buffer.tobytes()
+               yield (b'--frame\r\n'
+                      b'Content-Type: image/jpeg\r\n\r\n' + frame + b'\r\n')
+
+   @app.route('/')
+   def index():
+       alerts_file = r"C:\HomeGuard\logs\alerts.log"
+       alerts = []
+       if os.path.exists(alerts_file):
+           with open(alerts_file, "r") as f:
+               alerts = f.readlines()[-10:]
+       return render_template('index.html', alerts=alerts)
+
+   @app.route('/video_feed')
+   def video_feed():
+       return Response(gen_frames(), mimetype='multipart/x-mixed-replace; boundary=frame')
+
+   if __name__ == "__main__":
+       app.run(host="0.0.0.0", port=8080)
+   ```
+
+3. Save the file.
+
+---
+
+## Step 6 – Test Dashboard Manually
+
+1. In **PowerShell**:
+
+   ```powershell
+   cd C:\HomeGuard\web
+   python .\app.py
+   ```
+2. On the HomeGuard server, open a browser and go to:
+
+   ```text
+   http://127.0.0.1:8080/
+   ```
+3. From a LAN/MGMT client:
+
+   ```text
+   http://192.168.30.10:8080/
+   ```
+
+✅ Expected:
+
+* The page shows a live feed image.
+* The “Recent Alerts” list displays entries from `alerts.log` (if present).
+
+📸 Screenshot: Dashboard page showing the feed + alerts.
+
+---
+
+## Step 7 – Run Dashboard as a Windows Service (NSSM)
+
+> Assumes `nssm.exe` is already downloaded and placed in a directory in PATH or e.g. `C:\Tools\nssm\nssm.exe`.
+
+1. In **PowerShell**:
+
+   ```powershell
+   nssm install HomeGuardWeb "python.exe" "C:\HomeGuard\web\app.py"
+   ```
+2. Open **Services.msc**:
+
+   * Confirm a service named **HomeGuardWeb** exists.
+3. Start the service:
+
+   ```powershell
+   nssm start HomeGuardWeb
+   ```
+4. Re-test dashboard access from a browser:
+
+   ```text
+   http://192.168.30.10:8080/
+   ```
+
+✅ Expected:
+
+* Service starts automatically on boot.
+* Dashboard is available without manually running `app.py`.
+
+📸 Screenshots:
+
+* NSSM GUI config (if used).
+* Services console showing `HomeGuardWeb` running.
+
+---
+
+## Step 8 – Part 6 Verification Checklist
+
+* [ ] `C:\HomeGuard\web\templates\index.html` exists.
+* [ ] `C:\HomeGuard\web\static\styles.css` exists.
+* [ ] `app.py` runs and serves the dashboard.
+* [ ] Dashboard reachable on `http://192.168.30.10:8080/`.
+* [ ] `HomeGuardWeb` NSSM service installed and running.
+
+📸 Required screenshots:
+
+* Dashboard UI.
+* Services console or NSSM config.
+
+---
+
+# Part 7 – System Backup & Monitoring
+
+> Goal: Implement automatic backups of the HomeGuard directory, basic system monitoring, and integrity checks.
+
+---
+
+## Step 1 – Create Backup Script
+
+1. Create:
+
+   ```text
+   C:\HomeGuard\backup.ps1
+   ```
+
+2. Paste:
+
+   ```powershell
+   $source = "C:\HomeGuard"
+   $destination = "D:\Backups\HomeGuard_{0}" -f (Get-Date -Format yyyyMMdd)
+   Copy-Item $source -Destination $destination -Recurse -Force
+   Write-Host "Backup completed: $destination"
+   ```
+
+3. Test manually:
+
+   ```powershell
+   cd C:\HomeGuard
+   .\backup.ps1
+   ```
+
+✅ Expected: A directory such as `D:\Backups\HomeGuard_20251116` is created with a copy of `C:\HomeGuard`.
+
+📸 Screenshot: `D:\Backups` showing a `HomeGuard_YYYYMMDD` folder.
+
+---
+
+## Step 2 – Schedule Daily Backup Task
+
+1. In **Task Scheduler**:
+
+   * Create a task named `HomeGuardBackup`.
+
+2. Or, via PowerShell:
+
+   ```powershell
+   $Action = New-ScheduledTaskAction -Execute "powershell.exe" -Argument "-File C:\HomeGuard\backup.ps1"
+   $Trigger = New-ScheduledTaskTrigger -Daily -At "03:00AM"
+   Register-ScheduledTask -Action $Action -Trigger $Trigger -TaskName "HomeGuardBackup"
+   ```
+
+3. Verify in Task Scheduler that the task is present and set to run at 03:00.
+
+✅ Expected: Task runs nightly and creates new dated backup folders.
+
+📸 Screenshot: Task Scheduler entry for `HomeGuardBackup`.
+
+---
+
+## Step 3 – Install Glances for Live Resource Monitoring (Optional)
+
+1. In **PowerShell**:
+
+   ```powershell
+   pip install glances
+   glances
+   ```
+
+2. Observe CPU, memory, and process usage as the system runs.
+
+✅ Expected: Glances interface displays live resource metrics.
+
+📸 Screenshot: Glances output (optional).
+
+---
+
+## Step 4 – Generate Periodic System Usage Reports
+
+1. Create:
+
+   ```text
+   C:\HomeGuard\system_usage.ps1
+   ```
+
+2. Paste:
+
+   ```powershell
+   Get-Process |
+     Sort-Object CPU -Descending |
+     Select-Object -First 10 |
+     Out-File "C:\HomeGuard\logs\system_usage.txt"
+   ```
+
+3. Test:
+
+   ```powershell
+   cd C:\HomeGuard
+   .\system_usage.ps1
+   ```
+
+✅ Expected: `system_usage.txt` contains a top-10 process list by CPU.
+
+📸 Screenshot: `system_usage.txt` open in Notepad.
+
+---
+
+## Step 5 – Integrity Check for Critical Files
+
+1. Compute and store hashes for key scripts:
+
+   ```powershell
+   Get-FileHash "C:\HomeGuard\motion_detect.py" ,
+                "C:\HomeGuard\ai_detect.py" ,
+                "C:\HomeGuard\web\app.py" |
+       Out-File "C:\HomeGuard\logs\hashes.txt"
+   ```
+
+2. To verify later, rerun the `Get-FileHash` command and compare with `hashes.txt`.
+
+✅ Expected: `hashes.txt` stores SHA256 hashes for quick tamper detection.
+
+📸 Screenshot: `hashes.txt` content.
+
+---
+
+## Step 6 – Optional Remote Log Sync
+
+1. If you have a central log server or NAS share (e.g. `\\192.168.30.15\HomeGuardLogs`), run:
+
+   ```powershell
+   robocopy "C:\HomeGuard\logs" "\\192.168.30.15\HomeGuardLogs" /MIR
+   ```
+
+2. You may also schedule this via Task Scheduler similar to the backup script.
+
+✅ Expected: Logs are mirrored to the remote share.
+
+📸 Screenshot: Remote share showing synced logs.
+
+---
+
+## Step 7 – Part 7 Verification Checklist
+
+* [ ] `backup.ps1` exists and creates dated backup folders.
+* [ ] `HomeGuardBackup` task scheduled at chosen time.
+* [ ] `system_usage.txt` is generated by `system_usage.ps1`.
+* [ ] `hashes.txt` contains hashes for key scripts.
+* [ ] Optional remote log sync works (if configured).
+
+📸 Required screenshots:
+
+* Backup directory.
+* Task Scheduler for `HomeGuardBackup`.
+* `hashes.txt`.
+
+---
+
+# Part 8 – Testing & Validation
+
+> Goal: Validate overall system functionality—network, feeds, AI detection, dashboard, security posture, and performance.
+
+---
+
+## Step 1 – Network Connectivity Checks
+
+1. From the HomeGuard server or a diagnostic host, run:
+
+   ```bash
+   ping 192.168.10.1        # LAN gateway
+   ping 192.168.20.1        # CAMERA gateway
+   ping 192.168.30.10       # HomeGuard server
+   ```
+
+2. Verify Tailscale status on the server:
+
+   ```powershell
+   tailscale status
+   ```
+
+✅ Expected: All pings succeed, `tailscale status` shows connected peers.
+
+📸 Screenshot: Ping outputs and `tailscale status`.
+
+---
+
+## Step 2 – Camera Feed Test
+
+1. From a machine in LAN/MGMT:
+
+   ```bash
+   curl http://192.168.30.10:8080/video_feed --output test_stream.jpg
+   ```
+2. Open `test_stream.jpg` and confirm it contains a frame from the camera.
+
+✅ Expected: File exists and looks like a camera snapshot.
+
+📸 Screenshot: `test_stream.jpg` viewed in an image viewer.
+
+---
+
+## Step 3 – AI Event Detection Test
+
+1. Ensure:
+
+   * `alert_server.py` (or its service equivalent) is running.
+   * `ai_detect.py` is running (or scheduled).
+2. Walk in front of the doorbell camera for 10–20 seconds.
+3. Check:
+
+   ```powershell
+   Get-ChildItem "C:\HomeGuard\footage" | Where-Object { $_.Name -like "detected_*.jpg" }
+   Get-Content "C:\HomeGuard\logs\alerts.log" -Tail 10
+   ```
+
+✅ Expected:
+
+* New `detected_*.jpg` files.
+* New alert entries.
+
+📸 Screenshot: New detection images and log entries.
+
+---
+
+## Step 4 – Web Dashboard Validation
+
+1. From a LAN or Tailscale-connected device:
+
+   ```text
+   http://192.168.30.10:8080/
+   ```
+
+   or
+
+   ```text
+   http://homeguard-server.tailnet-name.ts.net:8080/
+   ```
+2. Confirm:
+
+   * Live feed is visible.
+   * Recent alerts list populates with recent events.
+   * Page responds reasonably fast.
+
+📸 Screenshot: Dashboard displaying live feed and alerts.
+
+---
+
+## Step 5 – Security Verification with Nmap
+
+1. From a trusted internal host:
+
+   ```bash
+   nmap -sS 192.168.30.10
+   ```
+2. Review the output.
+
+✅ Expected:
+
+* Only required ports are open (e.g., 8080 for dashboard/feed, 5000 if webhook exposed).
+* No unexpected open ports.
+
+📸 Screenshot: Nmap output.
+
+---
+
+## Step 6 – Log Review
+
+1. Review alerts:
+
+   ```powershell
+   Get-Content "C:\HomeGuard\logs\alerts.log" -Tail 20
+   ```
+2. Review motion/events:
+
+   ```powershell
+   Get-Content "C:\HomeGuard\logs\events.log" -Tail 20
+   ```
+3. Review system usage (if configured):
+
+   ```powershell
+   Get-Content "C:\HomeGuard\logs\system_usage.txt"
+   ```
+
+✅ Expected: Logs show regular activity, no obvious errors or stack traces.
+
+📸 Screenshot: Portions of key logs.
+
+---
+
+## Step 7 – Performance Benchmark
+
+1. On the HomeGuard server, while streaming and detecting, run:
+
+   ```powershell
+   Get-Counter '\Processor(_Total)\% Processor Time'
+   Get-Counter '\Memory\Available MBytes'
+   ```
+
+2. Observe CPU usage and available memory; ensure the system remains within acceptable limits for your hardware.
+
+📸 Screenshot: Counter outputs.
+
+---
+
+## Step 8 – Backup Snapshot / System Image
+
+1. Create a full backup snapshot using Windows Backup (if desired):
+
+   ```powershell
+   wbadmin start backup -backupTarget:D: -include:C: -quiet
+   ```
+
+2. Verify the backup reports success.
+
+📸 Screenshot: wbadmin job completion or backup status.
+
+---
+
+## Step 9 – Part 8 Verification Checklist
+
+* [ ] Network connectivity to all subnets confirmed.
+* [ ] Camera feed retrievable via `/video_feed`.
+* [ ] AI detection and alerts working.
+* [ ] Dashboard accessible via LAN and optionally Tailscale.
+* [ ] Nmap scan shows only expected ports open.
+* [ ] Logs and performance counters look healthy.
+* [ ] Full system backup completed.
+
+---
+
+# Part 9 – Documentation & User Configuration
+
+> Goal: Finalize operator-facing documentation, confirm directory structure, and provide configuration export and retirement procedures.
+
+---
+
+## Step 1 – Confirm Final Directory Layout
+
+1. On the HomeGuard server, run:
+
+   ```powershell
+   tree C:\HomeGuard /F
+   ```
+
+   (If `tree` is unavailable in PowerShell, run it in `cmd`.)
+
+2. Verified layout should resemble:
+
+   ```text
+   C:\HomeGuard\
+   │
+   ├── footage\
+   ├── logs\
+   │   ├── alerts.log
+   │   ├── events.log
+   │   ├── hashes.txt
+   │   └── system_usage.txt
+   │
+   ├── web\
+   │   ├── templates\
+   │   │   └── index.html
+   │   ├── static\
+   │   │   └── styles.css
+   │   └── app.py
+   │
+   ├── ai_detect.py
+   ├── motion_detect.py
+   ├── feed_server.py
+   ├── alert_server.py
+   ├── camera_connect.ps1
+   ├── backup.ps1
+   ├── cleanup_footage.ps1
+   ├── log_event.ps1
+   ├── system_usage.ps1
+   └── config\   (optional)
+   ```
+
+📸 Screenshot: Directory tree or File Explorer view.
+
+---
+
+## Step 2 – Create Setup Documentation File
+
+1. Create:
+
+   ```text
+   C:\HomeGuard\docs
+   C:\HomeGuard\docs\setup.md
+   ```
+
+2. Paste:
+
+   ```markdown
+   # HomeGuard+ Setup Documentation
+
+   ## Network Zones
+   | Zone   | Purpose         | Subnet           |
+   |--------|-----------------|------------------|
+   | LAN    | Trusted clients | 192.168.10.0/24  |
+   | CAMERA | IoT devices     | 192.168.20.0/24  |
+   | MGMT   | Admin/storage   | 192.168.30.0/24  |
+
+   ## Required Software
+   - OpenWRT Router (stable)
+   - Windows 10/11 Pro
+   - Python 3.11
+   - Tailscale
+   - Flask, OpenCV, Requests, etc.
+   ```
+
+3. Adjust table and software list as needed for the final build.
+
+---
+
+## Step 3 – Maintenance Documentation
+
+1. Create:
+
+   ```text
+   C:\HomeGuard\docs\maintenance.md
+   ```
+2. Paste:
+
+   ```markdown
+   # Maintenance Tasks
+
+   ## Weekly
+   - Review `alerts.log` and `events.log`.
+   - Verify camera connectivity.
+   - Confirm backup and scheduled tasks ran.
+
+   ## Monthly
+   - Validate hashes in `hashes.txt`.
+   - Confirm `cleanup_footage.ps1` is running and old files are removed.
+   - Check disk usage on C: and backup drive.
+
+   ## Emergency
+   - Use restore point "Pre-HomeGuard Setup" if major config breaks.
+   - Verify Tailscale connectivity before remote troubleshooting.
+   ```
+
+---
+
+## Step 4 – Export Configuration (Router & Tasks)
+
+> Router export only if you have ssh/uci access configured.
+
+1. From the OpenWRT router:
+
+   ```bash
+   uci export > /etc/config/homeguard_backup
+   ```
+
+2. Copy to server (from server or another host):
+
+   ```powershell
+   scp root@192.168.1.1:/etc/config/homeguard_backup C:\HomeGuard\config\
+   ```
+
+3. Export Windows scheduled tasks:
+
+   ```powershell
+   Export-ScheduledTask -TaskName "HomeGuardMotion" | Out-File "C:\HomeGuard\config\HomeGuardMotion.xml"
+   Export-ScheduledTask -TaskName "HomeGuardBackup" | Out-File "C:\HomeGuard\config\HomeGuardBackup.xml"
+   Export-ScheduledTask -TaskName "HomeGuardCleanup" | Out-File "C:\HomeGuard\config\HomeGuardCleanup.xml"
+   ```
+
+📸 Screenshot: `C:\HomeGuard\config` contents.
+
+---
+
+## Step 5 – Operator Command Summary
+
+Document key commands (e.g. in `C:\HomeGuard\docs\operator_commands.md`):
+
+```markdown
 Function | Command | Notes
--- | -- | --
-Check AI detection status | python C:\HomeGuard\ai_detect.py | Runs continuous detection loop
-Start dashboard | python C:\HomeGuard\web\app.py | Local + VPN web interface
-Backup system | C:\HomeGuard\backup.ps1 | Manual run outside schedule
-Verify logs | Get-Content C:\HomeGuard\logs\alerts.log -Tail 10 | Recent detections
-Test camera | .\camera_connect.ps1 | Basic reachability
-Restart web service | nssm restart HomeGuardWeb | Service control
+-------- | ------- | -----
+Check AI detection status | `python C:\HomeGuard\ai_detect.py` | Manual run
+Start dashboard manually | `python C:\HomeGuard\web\app.py` | Should normally run as service
+Backup system | `C:\HomeGuard\backup.ps1` | Manual backup
+Verify alerts | `Get-Content C:\HomeGuard\logs\alerts.log -Tail 10` | Shows latest detections
+Test camera reachability | `.\camera_connect.ps1` | Basic connectivity
+Restart web service | `nssm restart HomeGuardWeb` | Requires NSSM
+```
+
+---
+
+## Step 6 – Retirement and Data Sanitization Procedure
+
+> Only perform if you intend to decommission the system.
+
+1. Wipe free space and HomeGuard data:
+
+   ```powershell
+   cipher /w:C:\
+   Remove-Item C:\HomeGuard -Recurse -Force
+   ```
+2. Revoke Tailscale keys:
+
+   * Use Tailscale admin console to remove the node.
+3. Factory reset router and wipe config:
+
+   * Use OpenWRT **System → Backup / Flash Firmware → Reset to defaults**, or
+   * Hardware reset button per device manual.
+
+📸 Screenshot: Tailscale admin panel showing node removed (optional).
+
+---
+
+## Step 7 – Part 9 Verification Checklist
+
+* [ ] Directory layout matches final spec.
+* [ ] `docs\setup.md`, `docs\maintenance.md`, and `docs\operator_commands.md` exist and are filled out.
+* [ ] Router and scheduled tasks config exported to `C:\HomeGuard\config`.
+* [ ] Retirement procedure documented and understood.
+
+---
+
+# Part 10 – Version Control & Future Expansion
+
+> Goal: Put the HomeGuard+ configuration and code under version control, and prepare for future expansion (CI/CD, multi-node, security hardening).  
+> **Note:** This part is optional but recommended for maintainability.
+
+---
+
+## Step 1 – Initialize Git Repository on HomeGuard Server
+
+1. Install Git if not already installed. On Windows, either:
+   - Download from `https://git-scm.com/download/win` and run installer  
+   **or**
+   - Use winget:
+     ```powershell
+     winget install --id Git.Git -e
+     ```
+
+2. Open **PowerShell** and initialize Git inside `C:\HomeGuard`:
+   ```powershell
+   cd C:\HomeGuard
+   git init
 
 
-<hr>
-<h3><strong>7. System Retirement and Data Sanitization</strong></h3>
-<p>Upon end-of-life:</p>
-<pre><code class="language-powershell">cipher /w:C:\
-Remove-Item C:\HomeGuard -Recurse -Force
-</code></pre>
-<p>Ensure:</p>
-<ul>
-<li>
-<p>Backups are wiped.</p>
-</li>
-<li>
-<p>Tailscale keys revoked.</p>
-</li>
-<li>
-<p>Router configs reset to factory state.</p>
-</li>
-</ul>
-<hr>
-<blockquote>
-</blockquote>
-<hr>
-</body>
-</html>
+3. Configure basic Git identity (if not already set):
+
+   ```powershell
+   git config user.name "HomeGuard Admin"
+   git config user.email "admin@example.local"
+   ```
+
+4. Add all files:
+
+   ```powershell
+   git add .
+   ```
+
+5. Commit the current working configuration:
+
+   ```powershell
+   git commit -m "Initial stable HomeGuard+ configuration"
+   ```
+
+✅ Expected: `.git` directory created and initial commit recorded.
+
+📸 Screenshot: `git status` output showing “nothing to commit, working tree clean”.
+
+---
+
+## Step 2 – Optional Remote Repository (GitHub or Self-Hosted)
+
+> If you want to store your config remotely (ensure no secrets are committed!).
+
+1. Create a new **private** repository on your Git platform (e.g., GitHub) named `HomeGuard-Config`.
+
+2. Add the remote URL (example uses GitHub):
+
+   ```powershell
+   cd C:\HomeGuard
+   git remote add origin https://github.com/<username>/HomeGuard-Config.git
+   ```
+
+3. Push the local repo to remote:
+
+   ```powershell
+   git branch -M main
+   git push -u origin main
+   ```
+
+✅ Expected: Repository available remotely with your config files.
+
+📸 Screenshot: Remote repo page showing `HomeGuard` tree.
+
+---
+
+## Step 3 – Basic Update Workflow
+
+> Use this whenever you change a script or configuration.
+
+1. After editing scripts/config:
+
+   ```powershell
+   cd C:\HomeGuard
+   git status
+   ```
+2. Review changed files.
+3. Stage changes:
+
+   ```powershell
+   git add <file1> <file2>
+   # or all:
+   git add .
+   ```
+4. Commit:
+
+   ```powershell
+   git commit -m "Describe specific change (e.g. adjust motion threshold)"
+   ```
+5. Push (if using a remote):
+
+   ```powershell
+   git push
+   ```
+
+✅ Expected: Changes tracked with history and messages.
+
+---
+
+## Step 4 – Optional CI/CD Deployment (Windows + File Copy)
+
+> This is a pattern if you want to pull changes from a remote repo to the HomeGuard server.
+> (Only implement if your project requires automatic deployment from a central repo.)
+
+1. On the HomeGuard server, ensure Git remote is set (from Step 2).
+
+2. Create an update script:
+
+   ```text
+   C:\HomeGuard\update_from_git.ps1
+   ```
+
+3. Paste:
+
+   ```powershell
+   cd C:\HomeGuard
+   git fetch origin
+   git pull origin main
+   ```
+
+4. Test:
+
+   ```powershell
+   cd C:\HomeGuard
+   .\update_from_git.ps1
+   ```
+
+✅ Expected: Local repo syncs to latest version from `main`.
+
+📸 Screenshot: `git pull` output showing “Already up to date” or listing updated files.
+
+---
+
+## Step 5 – Future Expansion: Multi-Camera Support (Planning Hooks Only)
+
+> This section just creates placeholders/hooks; actual multi-camera logic can be filled later.
+
+1. Create directories for additional cameras:
+
+   ```powershell
+   New-Item -ItemType Directory -Force -Path "C:\HomeGuard\footage\cam1"
+   New-Item -ItemType Directory -Force -Path "C:\HomeGuard\footage\cam2"
+   ```
+
+2. Add placeholder config file:
+
+   ```text
+   C:\HomeGuard\config\cameras.json
+   ```
+
+3. Example placeholder JSON:
+
+   ```json
+   {
+     "cameras": [
+       {
+         "name": "front_door",
+         "rtsp_url": "rtsp://192.168.20.2:554/stream",
+         "output_dir": "C:\\HomeGuard\\footage\\cam1"
+       },
+       {
+         "name": "driveway",
+         "rtsp_url": "rtsp://192.168.20.3:554/stream",
+         "output_dir": "C:\\HomeGuard\\footage\\cam2"
+       }
+     ]
+   }
+   ```
+
+4. Commit this structure:
+
+   ```powershell
+   cd C:\HomeGuard
+   git add config\cameras.json
+   git commit -m "Add multi-camera configuration placeholder"
+   ```
+
+✅ Expected: Config in place for future multi-camera code to consume.
+
+---
+
+## Step 6 – Future Expansion: Security Hardening Hooks
+
+> Add locations for future security rules or scripts (no behavior change yet).
+
+1. Create a dedicated security config directory:
+
+   ```powershell
+   New-Item -ItemType Directory -Force -Path "C:\HomeGuard\security"
+   ```
+
+2. Create placeholder files:
+
+   ```text
+   C:\HomeGuard\security\firewall_rules_notes.md
+   C:\HomeGuard\security\hardening_checklist.md
+   ```
+
+3. Example content for `hardening_checklist.md`:
+
+   ```markdown
+   # Hardening Checklist (Future)
+
+   - [ ] Enforce HTTPS on dashboard (reverse proxy or Flask SSL).
+   - [ ] Add authentication to dashboard (basic auth or JWT).
+   - [ ] Limit Tailscale ACLs to specific user accounts.
+   - [ ] Implement Sysmon + central log collection.
+   - [ ] Periodic vulnerability scans on HomeGuard server.
+   ```
+
+4. Commit:
+
+   ```powershell
+   cd C:\HomeGuard
+   git add security\*.*
+   git commit -m "Add security hardening placeholders"
+   ```
+
+---
+
+## Step 7 – Future Expansion: SIEM / Log Shipping Hook
+
+> Prepare for integration with Wazuh, Splunk, or other SIEM in the future.
+
+1. Create:
+
+   ```text
+   C:\HomeGuard\config\log_shipping.md
+   ```
+
+2. Example content:
+
+   ```markdown
+   # Log Shipping Plan (Future)
+
+   Sources:
+   - C:\HomeGuard\logs\alerts.log
+   - C:\HomeGuard\logs\events.log
+   - C:\HomeGuard\logs\system_usage.txt
+
+   Target:
+   - SIEM/Log server: <TBD>
+
+   Agent:
+   - Wazuh Agent / Winlogbeat / Custom script (TBD)
+   ```
+
+3. Commit:
+
+   ```powershell
+   cd C:\HomeGuard
+   git add config\log_shipping.md
+   git commit -m "Add SIEM/log shipping plan document"
+   ```
+
+---
+
+## Step 8 – Part 10 Verification Checklist
+
+* [ ] Git repository initialized in `C:\HomeGuard`.
+* [ ] At least one commit with baseline configuration.
+* [ ] (Optional) Remote private repo configured and tested.
+* [ ] `update_from_git.ps1` exists and can pull updates.
+* [ ] `config\cameras.json` placeholder exists for multi-camera expansion.
+* [ ] `security\` directory with hardening placeholders exists.
+* [ ] `config\log_shipping.md` exists for future SIEM integration.
+
+📸 Recommended screenshots:
+
+* `git log --oneline` showing commit history.
+* Remote repo view (if used).
+* `C:\HomeGuard\config` and `C:\HomeGuard\security` folder views.
+
+---
+
+
+
