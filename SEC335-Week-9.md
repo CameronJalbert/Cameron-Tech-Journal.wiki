@@ -129,9 +129,6 @@ a7ce6b81-8c2b-4b67-931b-838d6e88cd95
 
 ## Deliverable 2 – Reflection
 
-**GitHub Link:**
-`<insert your repo or wiki link here>`
-
 **What gave me trouble?**
 Finding artifacts that were actually useful for exploiting the target.
 
