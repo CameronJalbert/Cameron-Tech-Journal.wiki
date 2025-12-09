@@ -26,5 +26,5 @@ Notes:
 
 # Reflection 10.2 
 
-
+In this lab I really saw how dangerous weak passwords and outdated systems are. The vulnerability I used has been public and patched for a long time, but it was still exploitable because the machine hadn’t been updated. On top of that, simple credentials made it much easier to move from initial access to full control. Stronger password policies and regular patching would have made this attack significantly harder, if not impossible.
 
