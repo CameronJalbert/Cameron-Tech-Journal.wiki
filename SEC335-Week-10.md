@@ -24,4 +24,7 @@ Notes:
   find /etc -type f -perm -o+w 2>/dev/null
   ```
 
+# Reflection 10.2 
+
+
 
