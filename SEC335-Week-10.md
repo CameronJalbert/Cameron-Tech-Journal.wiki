@@ -1,4 +1,4 @@
-# 10.1
+# 10.1 - 10.2
 ## Finding Misconfigured File Permissions
 
 - **SUID files**
