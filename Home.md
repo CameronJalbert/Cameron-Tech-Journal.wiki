@@ -19,7 +19,7 @@ Hi there! My name is Cameron Jalbert and this is my Tech journal. This is where 
 ## Senior:
 * [[SEC-335-EthHack]]
 * [[SYS-320]]
-*
+* [[SEC-480]]
 
 ## Capstone:
 * [[Capstone Design]] - Topic Ideas
