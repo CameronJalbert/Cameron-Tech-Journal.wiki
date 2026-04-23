@@ -1,4 +1,8 @@
 
+<img width="1011" height="635" alt="image" src="https://github.com/user-attachments/assets/37898ff9-0bb7-474c-9f11-58296464446d" />
+
+Config 
+
 <img width="778" height="232" alt="image" src="https://github.com/user-attachments/assets/de4ef7b5-e9fe-4cb0-9574-3b817721fc38" />
 
 * Setting up Blue-12
